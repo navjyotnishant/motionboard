@@ -29,7 +29,7 @@ studio/out/
 *.db-wal
 *.db-shm
 .motionboard/
-projects/
+/projects/
 *.mp4
 *.mov
 *.wav
