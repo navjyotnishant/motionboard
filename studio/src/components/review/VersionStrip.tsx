@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { media, mb } from "@/lib/client";
 import { useToast } from "@/components/ui/Toast";
 import { versions, type Asset, type Board, type Shot } from "@/components/board/types";
+import { MediaImage, MediaVideo } from "@/components/ui/Media";
 
 function TakePreview({ board, shot, take }: { board: Board; shot: Shot; take: Asset }) {
   const vid = useRef<HTMLVideoElement>(null);
@@ -33,7 +34,7 @@ function TakePreview({ board, shot, take }: { board: Board; shot: Shot; take: As
   }, [take.id, shot.start, len]);
   return (
     <>
-      <video ref={vid} src={media(take.path, take.id)} controls autoPlay muted playsInline className="w-full rounded" />
+      <MediaVideo ref={vid} src={media(take.path, take.id)} controls autoPlay muted playsInline className="w-full rounded" />
       <audio ref={aud} src={media(segment)} preload="auto" />
     </>
   );
@@ -71,9 +72,9 @@ export function VersionStrip({ board, shot, reload }: { board: Board; shot: Shot
             style={{ aspectRatio: ratio, borderColor: open === a.id ? "var(--fg)" : a.active ? "var(--accent)" : "var(--line)" }}
             title={`${label(a)} · ${a.source}${a.active ? " · in use" : ""}`}>
             {a.kind === "plate"
-              ? <img src={media(a.path, a.id)} alt="" className="h-full w-full object-cover" />
-              : a.poster ? <img src={media(a.poster, a.id)} alt="" className="h-full w-full object-cover" />
-                : <video src={media(a.path, a.id)} muted preload="metadata" className="h-full w-full object-cover" />}
+              ? <MediaImage src={media(a.path, a.id)} alt="" className="h-full w-full object-cover" />
+              : a.poster ? <MediaImage src={media(a.poster, a.id)} alt="" className="h-full w-full object-cover" />
+                : <MediaVideo src={media(a.path, a.id)} muted preload="metadata" className="h-full w-full object-cover" />}
             <span className="absolute bottom-0 left-0 right-0 bg-black/70 px-1 text-[9px]">{label(a)}{a.active ? " ●" : ""}</span>
           </button>
         ))}
@@ -81,7 +82,7 @@ export function VersionStrip({ board, shot, reload }: { board: Board; shot: Shot
       {shown && (
         <div className="mt-2 rounded border border-line bg-s2 p-2">
           {shown.kind === "plate"
-            ? <img src={media(shown.path, shown.id)} alt="" className="w-full rounded" />
+            ? <MediaImage src={media(shown.path, shown.id)} alt="" className="w-full rounded" />
             : <TakePreview board={board} shot={shot} take={shown} />}
           <div className="mt-2 flex items-center gap-2 text-[11px] text-fg3">
             <span>{label(shown)} · {shown.source}{shown.cost_usd ? ` · $${shown.cost_usd.toFixed(2)}` : ""}</span>

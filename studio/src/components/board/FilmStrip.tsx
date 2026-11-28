@@ -2,6 +2,7 @@
 // A strip of frames under the waveform, each as wide as its shot is long.
 import { media } from "@/lib/client";
 import { activeAsset, type Board } from "./types";
+import { MediaImage } from "@/components/ui/Media";
 
 export function FilmStrip({ board, selected, onSelect }: {
   board: Board; selected: string | null; onSelect: (id: string) => void;
@@ -20,7 +21,7 @@ export function FilmStrip({ board, selected, onSelect }: {
             style={{ width: `${((s.end - s.start) / dur) * 100}%`, outline: s.id === selected ? "1px solid var(--accent)" : undefined,
               outlineOffset: -1 }}>
             {still?.path
-              ? <img src={media(still.path, still.id)} alt="" className="h-full w-full object-cover opacity-80" loading="lazy" />
+              ? <MediaImage src={media(still.path, still.id)} alt="" className="h-full w-full object-cover opacity-80" loading="lazy" />
               : <div className="h-full w-full bg-s2" />}
           </button>
         );

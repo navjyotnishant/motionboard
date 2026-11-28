@@ -7,6 +7,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { getJson, media, useEvents } from "@/lib/client";
 import { ago, mss, STATUS_LABEL, type Production, type Status } from "@/lib/production";
 import { SeverityMark, StageLine, StatusBadge } from "./parts";
+import { MediaImage } from "@/components/ui/Media";
 
 const FILTERS: ("all" | Status)[] = ["all", "in_production", "needs_review", "blocked", "completed"];
 const LIVE = new Set(["project", "shot", "asset_version", "render_job", "stage_approval", "art_direction", "critique", "plate_request",
@@ -20,7 +21,7 @@ export function ProjectCard({ p }: { p: Production }) {
       className="flex flex-col overflow-hidden rounded-md border border-line bg-s1 focus-within:border-line-strong hover:border-line-strong">
       <div className="relative aspect-video bg-s2">
         {p.artwork
-          ? <img src={media(p.artwork, p.updated_at)} alt="" className="absolute inset-0 h-full w-full object-cover" loading="lazy" />
+          ? <MediaImage src={media(p.artwork, p.updated_at)} alt="" className="absolute inset-0 h-full w-full object-cover" loading="lazy" />
           : <div data-no-artwork className="flex h-full items-center justify-center px-4 text-center text-[13px] text-fg3">No artwork yet</div>}
         <div className="absolute right-2 top-2"><StatusBadge status={p.status} /></div>
         <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 to-transparent px-3 pb-2 pt-8">

@@ -1,13 +1,18 @@
 import fs from "node:fs";
 import { Readable } from "node:stream";
 import { connection, NextResponse } from "next/server";
-import { contentType, parseRange, resolveMedia } from "@/lib/media";
+import { contentType, parseRange, resolveMedia, whyNot } from "@/lib/media";
 
 export async function GET(req: Request) {
   await connection();
   const p = new URL(req.url).searchParams.get("path") || "";
   const file = resolveMedia(p);
-  if (!file) return NextResponse.json({ error: "FORBIDDEN" }, { status: 403 });
+  if (!file) {
+    // A file that would be allowed but is gone (its project folder was deleted or moved) is a 404, so the page can
+    // say "file missing"; anything else stays a 403.
+    return whyNot(p) === "missing" ? NextResponse.json({ error: "NOT_FOUND" }, { status: 404 })
+      : NextResponse.json({ error: "FORBIDDEN" }, { status: 403 });
+  }
   const size = fs.statSync(file).size;
   const type = contentType(file);
   const range = parseRange(req.headers.get("range"), size);

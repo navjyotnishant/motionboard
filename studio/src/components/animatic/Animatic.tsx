@@ -4,6 +4,7 @@
 import { useEffect, useRef, useState } from "react";
 import { media, tc } from "@/lib/client";
 import { activeAsset, type Board } from "@/components/board/types";
+import { MediaImage, MediaVideo } from "@/components/ui/Media";
 
 export function Animatic({ board, audio, onClose }: { board: Board; audio: string; onClose: () => void }) {
   const a = useRef<HTMLAudioElement>(null);
@@ -52,8 +53,8 @@ export function Animatic({ board, audio, onClose }: { board: Board; audio: strin
       <audio ref={a} src={audio} onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} autoPlay />
       <div className="relative h-[82vh] overflow-hidden bg-neutral-900" style={{ aspectRatio: ratio }}>
         {clip?.path
-          ? <video key={clip.id} ref={v} src={media(clip.path, clip.id)} muted playsInline className="h-full w-full object-cover" />
-          : plate?.path ? <img src={media(plate.path, plate.id)} alt="" className="h-full w-full object-cover" />
+          ? <MediaVideo key={clip.id} ref={v} src={media(clip.path, clip.id)} muted playsInline className="h-full w-full object-cover" />
+          : plate?.path ? <MediaImage src={media(plate.path, plate.id)} alt="" className="h-full w-full object-cover" />
             : <div className="flex h-full items-center justify-center p-8 text-center text-fg3">{cur?.visual}</div>}
         {line && <div className="absolute inset-x-0 bottom-[12%] px-6 text-center text-[22px] font-medium text-white [text-shadow:0_2px_12px_rgba(0,0,0,.9)]">{line.text}</div>}
       </div>

@@ -8,6 +8,7 @@ import { palette, statusOf } from "@/lib/art";
 import { ago, mss } from "@/lib/production";
 import type { Board } from "@/components/board/types";
 import { AttentionList, StageLine, StatusBadge } from "./parts";
+import { MediaImage } from "@/components/ui/Media";
 
 type Go = (href: string, ev: React.MouseEvent) => void;
 
@@ -74,7 +75,7 @@ export function Overview({ board, onGo }: { board: Board; onGo: Go }) {
       <Section name="identity" title="Film Identity" aside={<StatusBadge status={p.status} />}>
         <div className="relative overflow-hidden rounded border border-line bg-s2" style={{ aspectRatio: "16 / 9" }}>
           {p.artwork
-            ? <img src={media(p.artwork, p.updated_at)} alt="" className="absolute inset-0 h-full w-full object-cover" />
+            ? <MediaImage src={media(p.artwork, p.updated_at)} alt="" className="absolute inset-0 h-full w-full object-cover" />
             : <div data-no-artwork className="flex h-full items-center justify-center text-[13px] text-fg3">No artwork yet</div>}
         </div>
         <div className="mt-3 text-[16px] font-medium">{p.title}</div>
