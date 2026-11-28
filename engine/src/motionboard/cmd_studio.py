@@ -125,8 +125,11 @@ def studio_start(port: int = typer.Option(4317, "--port"), rebuild: bool = typer
         tf.chmod(0o600)
         r.verified.append("kept the session token, open tabs keep working" if token == old
                           else "new session token: reopen Studio tabs with mb studio open")
+        # The projects folder comes from the settings file, which the Studio and every command it runs read for
+        # themselves, so a move made in Settings applies to them. MB_PROJECTS is passed on only when the creator
+        # set it, because it overrides the settings file.
         env = {**os.environ, "MB_STUDIO_TOKEN": token, "PORT": str(port), "MB_HOME": str(config.home()),
-               "MB_DB": str(config.db_path()), "MB_PROJECTS": str(config.projects_root()),
+               "MB_DB": str(config.db_path()), "MB_CONFIG": str(config.config_file()),
                "MB_REPO": str(config.repo_root()), "NODE_ENV": "production"}
         with log.open("a") as fh:
             proc = subprocess.Popen(["npx", "next", "start", "-H", HOST, "-p", str(port)], cwd=sd, env=env,

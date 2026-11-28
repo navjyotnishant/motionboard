@@ -7,6 +7,13 @@ import pytest
 FIXTURES = Path(__file__).parent / "fixtures"
 
 
+@pytest.fixture(autouse=True)
+def _own_settings(tmp_path, monkeypatch):
+    """No test reads or writes the real settings file or sees the real cloud drives."""
+    monkeypatch.setenv("MB_CONFIG", str(tmp_path / "config" / "config.json"))
+    monkeypatch.setenv("MB_CLOUD_STORAGE", str(tmp_path / "CloudStorage"))
+
+
 @pytest.fixture
 def fixtures_dir() -> Path:
     return FIXTURES

@@ -3,6 +3,7 @@
 import { Fragment, useCallback, useEffect, useState } from "react";
 import { getJson, mb } from "@/lib/client";
 import { useToast } from "@/components/ui/Toast";
+import { StorageSettings } from "./Storage";
 
 type G = { name: string; start_free_pct: number; kill_free_pct: number; swap_ceiling_mb: number; poll_seconds: number; builtin: number };
 type A = { name: string; kind: string; config: Record<string, unknown>; cost_per_image_usd: number; enabled: number };
@@ -113,13 +114,16 @@ export function Settings() {
         </div>
       </section>
 
+      <StorageSettings />
+
       <section className={card}>
         <h2 className="mb-3 text-[15px] font-medium">Paths</h2>
         <dl className="grid grid-cols-[120px_1fr] gap-y-1 text-[12px]">
           {Object.entries(s.paths).map(([k, v]) => (
             <Fragment key={k}><dt className="text-fg3">{k}</dt><dd className="font-mono text-fg2">{v}</dd></Fragment>))}
         </dl>
-        <p className="mt-2 text-[11px] text-fg3">Change them with MB_HOME, MB_DB and MB_PROJECTS, then restart with mb studio stop and start.</p>
+        <p className="mt-2 text-[11px] text-fg3">The projects folder is set under Storage above. MB_HOME, MB_DB and MB_PROJECTS
+          override everything; after changing one, restart with mb studio stop and start.</p>
       </section>
     </div>
   );

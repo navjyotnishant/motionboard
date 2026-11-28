@@ -8,6 +8,7 @@ import { getJson, media, useEvents } from "@/lib/client";
 import { ago, mss, STATUS_LABEL, type Production, type Status } from "@/lib/production";
 import { SeverityMark, StageLine, StatusBadge } from "./parts";
 import { MediaImage } from "@/components/ui/Media";
+import { StorageNotice } from "@/components/settings/Storage";
 
 const FILTERS: ("all" | Status)[] = ["all", "in_production", "needs_review", "blocked", "completed"];
 const LIVE = new Set(["project", "shot", "asset_version", "render_job", "stage_approval", "art_direction", "critique", "plate_request",
@@ -94,6 +95,7 @@ export function ProductionHome() {
         </div>
         <Link href="/new" className="ml-auto rounded bg-accent px-3 py-1.5 text-[13px] font-medium text-accent-ink">New Project</Link>
       </div>
+      <StorageNotice />
 
       {error && (
         <div data-home-error role="alert" className="rounded-md border border-line bg-s1 p-6 text-bad">

@@ -66,6 +66,10 @@ const ACTIONS = {
   queue_stop: z.object({ project: id.optional() }),
   queue_move: z.object({ job: id, position: z.number().int().min(0).max(999) }),
   guard_set: z.object({ name: z.string().max(40) }),
+  // where project files live (mb storage, mb release); nothing here deletes a file
+  storage_status: z.object({ sizes: z.boolean().optional() }),
+  storage_move: z.object({ to: file.optional(), confirm: z.boolean().optional() }),
+  release: z.object({ project: id, confirm: z.boolean().optional() }),
   guard_create: z.object({ name: z.string().max(40), start: z.number().int(), kill: z.number().int(),
     swap: z.number().int(), poll: z.number().optional() }),
   adapter_add: z.object({ name: z.string().max(40), kind: z.enum(["manual", "command", "http", "handoff"]),
@@ -161,6 +165,9 @@ function argv(action: Action, a: any): string[] {
     case "queue_stop": return ["queue", ...p, "--stop"];
     case "queue_move": return ["queue", "--move", `${a.job}:${a.position}`];
     case "guard_set": return ["guard", "--set", a.name];
+    case "storage_status": return ["storage", "status", ...(a.sizes === false ? ["--no-sizes"] : [])];
+    case "storage_move": return ["storage", "move", ...(a.to ? ["--to", a.to] : []), ...(a.confirm ? ["--confirm"] : [])];
+    case "release": return ["release", ...p, ...(a.confirm ? ["--confirm"] : [])];
     case "guard_create": return ["guard", "--create", a.name, "--start", String(a.start), "--kill", String(a.kill),
       "--swap", String(a.swap), ...(a.poll ? ["--poll", String(a.poll)] : [])];
     case "adapter_add": return ["adapter", "--add", a.name, "--kind", a.kind, "--config", JSON.stringify(a.config),

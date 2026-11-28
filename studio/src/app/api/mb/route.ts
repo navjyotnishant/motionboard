@@ -11,7 +11,7 @@ export async function POST(req: Request) {
   }
   try {
     const args = build(body.action || "", body.args);
-    const report = await runMb(args);
+    const report = await runMb(args, body.action === "storage_move" ? 3_600_000 : undefined);
     return NextResponse.json(report);
   } catch (e) {
     if (e instanceof MbBridgeError) return NextResponse.json({ error: e.message }, { status: e.status });

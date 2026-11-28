@@ -19,6 +19,14 @@ ERROR_CODES = {
     "INVALID_INPUT",
     "NOT_FOUND",
     "INTERNAL",
+    # where project files live (mb storage, mb release)
+    "STORAGE_OFFLINE",
+    "CONFLICT",
+    "BUSY",
+    "COPY_FAILED",
+    "NOT_RELEASED",
+    "NOT_IN_DRIVE",
+    "UNSUPPORTED",
 }
 
 

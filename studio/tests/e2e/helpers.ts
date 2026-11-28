@@ -11,7 +11,8 @@ export const folder = () => fs.readFileSync(path.join(E2E, "folder"), "utf8").tr
 /** Run mb as the chat would (actor chat), against the e2e database. */
 export function mbChat(...args: string[]) {
   const out = execFileSync("uv", ["run", "mb", ...args, "--json"], {
-    cwd: ENGINE, env: { ...process.env, MB_HOME: `${E2E}/home`, MB_PROJECTS: `${E2E}/projects`, MB_BACKEND: "stub", MB_ACTOR: "chat" },
+    cwd: ENGINE, env: { ...process.env, MB_HOME: `${E2E}/home`, MB_CONFIG: `${E2E}/config.json`,
+      MB_CLOUD_STORAGE: `${E2E}/CloudStorage`, MB_BACKEND: "stub", MB_ACTOR: "chat" },
   }).toString();
   return JSON.parse(out.trim().split("\n").pop()!);
 }

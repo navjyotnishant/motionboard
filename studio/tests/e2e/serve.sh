@@ -7,7 +7,12 @@ STUDIO=$PWD
 ENGINE=$STUDIO/../engine
 E2E=${MB_E2E_DIR:-/tmp/mb-e2e}
 rm -rf "$E2E"; mkdir -p "$E2E/home" "$E2E/projects"
-export MB_HOME=$E2E/home MB_PROJECTS=$E2E/projects MB_BACKEND=stub
+# The projects folder is set in a settings file, as a creator's is, so Storage can move it. A fake Google Drive is
+# signed in under $E2E/CloudStorage (MB_CLOUD_STORAGE), for the storage tests.
+export MB_HOME=$E2E/home MB_BACKEND=stub MB_CONFIG=$E2E/config.json MB_CLOUD_STORAGE=$E2E/CloudStorage
+unset MB_PROJECTS
+mkdir -p "$E2E/CloudStorage/GoogleDrive-e2e@example.com/My Drive"
+printf '{"projects_root": "%s"}\n' "$E2E/projects" > "$E2E/config.json"
 mb() { (cd "$ENGINE" && uv run mb "$@" --json); }
 mb db migrate >/dev/null
 OUT=$(mb project new --title "E2E Board" --song "$ENGINE/tests/fixtures/song10s.wav" --lyrics-file "$ENGINE/tests/fixtures/lyrics.txt")
