@@ -129,6 +129,24 @@ def concepts_add(project: str = ProjectOpt, file: Path = typer.Option(..., "--fi
     run("mb concepts add", as_json, go)
 
 
+@concepts_app.command("prompt")
+def concepts_prompt(project: str = ProjectOpt, mood: str = typer.Option("", "--mood"),
+                    world: str = typer.Option("", "--world"), characters: str = typer.Option("", "--characters"),
+                    look: str = typer.Option("", "--look"), as_json: bool = JsonOpt):
+    """The Quick Start prompt (three concepts with shot lists). Writes nothing. Refuses without consent."""
+
+    def go(conn, r):
+        from motionboard.briefing import prompts
+
+        p = projects.get(conn, project)
+        r.project = p["id"]
+        r.data = prompts.quick_start(conn, p, {"mood": mood, "world": world, "characters": characters, "look": look})
+        r.verified.append("consent is active; the prompt holds text and numbers only and nothing was written")
+        r.not_verified.append("the reply is stored with mb concepts add; its quality is not checked")
+
+    run("mb concepts prompt", as_json, go)
+
+
 @concepts_app.command("choose")
 def concepts_choose(project: str = ProjectOpt, concept: str = typer.Option(..., "--concept"),
                     as_json: bool = JsonOpt):
@@ -141,6 +159,102 @@ def concepts_choose(project: str = ProjectOpt, concept: str = typer.Option(..., 
         r.data = {"chosen": c["title"]}
 
     run("mb concepts choose", as_json, go)
+
+
+@concepts_app.command("select")
+def concepts_select(project: str = ProjectOpt, concept: str = typer.Option(..., "--concept"),
+                    as_json: bool = JsonOpt):
+    """The creator selects the direction. Run only when the creator said so, naming the direction."""
+
+    def go(conn, r):
+        from motionboard.briefing import store as brief_store
+
+        p = projects.get(conn, project)
+        r.project = p["id"]
+        c = board.choose_concept(conn, p["id"], concept, ACTOR())
+        r.data = {"chosen": c["title"], "id": c["id"], "status": c["status"]}
+        r.verified.append(f"\"{c['title']}\" is the selected direction")
+        open_ = brief_store.open_version(conn, p["id"])
+        if open_:
+            r.data["brief_version"] = open_["version"]
+            r.verified.append(f"recorded in creative brief version {open_['version']} ({open_['status']})")
+            if brief_store.approved(conn, p["id"]):
+                r.not_verified.append("the approved brief keeps its direction until the creator approves this "
+                                      "revision")
+
+    run("mb concepts select", as_json, go)
+
+
+@concepts_app.command("list")
+def concepts_list(project: str = ProjectOpt, set_id: str = typer.Option(None, "--set"),
+                  status: str = typer.Option(None, "--status"), as_json: bool = JsonOpt):
+    """Concepts with status, origin, parents and set, and each set's check and recommendation."""
+
+    def go(conn, r):
+        from motionboard.briefing import concepts
+
+        p = projects.get(conn, project)
+        r.project = p["id"]
+        r.data = {"concepts": concepts.listing(conn, p["id"], set_id, status), "sets": concepts.sets(conn, p["id"])}
+        r.not_verified.append(concepts.NOT_VERIFIED)
+
+    run("mb concepts list", as_json, go)
+
+
+@concepts_app.command("show")
+def concepts_show(project: str = ProjectOpt, concept: str = typer.Option(..., "--concept"), as_json: bool = JsonOpt):
+    """One concept in full."""
+
+    def go(conn, r):
+        from motionboard.briefing import concepts
+
+        p = projects.get(conn, project)
+        r.project = p["id"]
+        r.data = {"concept": concepts.out(concepts.get(conn, p["id"], concept))}
+
+    run("mb concepts show", as_json, go)
+
+
+@concepts_app.command("status")
+def concepts_status(project: str = ProjectOpt, concept: str = typer.Option(..., "--concept"),
+                    to: str = typer.Option(..., "--to", help="shortlisted, rejected or explored"),
+                    reason: str = typer.Option("", "--reason"), as_json: bool = JsonOpt):
+    """The creator sorts a concept. A direction is selected only with mb concepts select."""
+
+    def go(conn, r):
+        from motionboard.briefing import concepts
+
+        p = projects.get(conn, project)
+        r.project = p["id"]
+        r.data = concepts.set_status(conn, p, concept, to, reason, ACTOR())
+        r.verified.append(f"\"{r.data['concept']['title']}\" is {to}")
+        if r.data["selection_cleared"]:
+            r.not_verified.append("it was the selected direction: the project has no selected direction now"
+                                  + (", and the brief holds that as an open question" if r.data["open_question"]
+                                     else ""))
+
+    run("mb concepts status", as_json, go)
+
+
+@concepts_app.command("recommendation")
+def concepts_recommendation(project: str = ProjectOpt, set_id: str = typer.Option(..., "--set"),
+                            accept: bool = typer.Option(False, "--accept"),
+                            reject: bool = typer.Option(False, "--reject"),
+                            reason: str = typer.Option("", "--reason"), as_json: bool = JsonOpt):
+    """The creator's answer to the Director's Recommendation. Agreeing with it selects nothing."""
+
+    def go(conn, r):
+        from motionboard.briefing import concepts
+
+        if accept == reject:
+            raise MbError("INVALID_INPUT", "give --accept or --reject")
+        p = projects.get(conn, project)
+        r.project = p["id"]
+        r.data = {"set": concepts.answer_recommendation(conn, p, set_id, accept, reason, ACTOR())}
+        r.verified.append(f"recommendation {r.data['set']['recommendation_state']}")
+        r.not_verified.append("no direction was selected by this: mb concepts select is a separate act")
+
+    run("mb concepts recommendation", as_json, go)
 
 
 @app.command()
@@ -175,6 +289,13 @@ def draft(
         a = repo.get(conn, "song_analysis", p["id"], key="project_id")
         if not a or p["segment_end"] is None:
             raise MbError("INVALID_INPUT", "song not analysed yet", hint=f"mb analyze --project {p['id']}")
+        from motionboard.briefing import store as brief_store
+
+        problem = brief_store.gate_problem(conn, p["id"])
+        if problem:  # only a project that has a brief; a project without one drafts as it always did
+            raise MbError("GATE_NOT_APPROVED", "this project has a creative brief that is not approved yet; the "
+                          "storyboard waits for it", hint=f"{problem}. mb brief check -p {p['id']} shows what is "
+                          f"missing; mb brief discard -p {p['id']} drops the draft brief and drafts without one")
         if board.approvals(conn, p["id"])["storyboard"]:
             raise MbError("INVALID_INPUT", "storyboard is approved; revoke it before redrafting",
                           hint=f"mb approve --project {p['id']} --stage storyboard --revoke")
@@ -403,9 +524,17 @@ def sheet(project: str = ProjectOpt, kind: str = typer.Option("storyboard", "--k
 def approve(project: str = ProjectOpt, stage: str = typer.Option(..., "--stage"),
             revoke: bool = typer.Option(False, "--revoke"), via: str = typer.Option(None, "--via"),
             as_json: bool = JsonOpt) -> None:
-    """Approve (or revoke) a review gate: storyboard, plates, clips, final; art_direction approves the open Bible."""
+    """Approve (or revoke) a gate: storyboard, plates, clips, final; art_direction and brief approve the open one."""
 
     def go(conn, r):
+        if stage == "brief":
+            if revoke:
+                raise MbError("INVALID_INPUT", "an approved creative brief is not revoked",
+                              hint="edit it to open a revision; the creator approves the revision to replace it")
+            from motionboard.cmd_brief import approve_brief
+
+            approve_brief(conn, r, project, via)
+            return
         if stage == "art_direction":
             if revoke:
                 raise MbError("INVALID_INPUT", "an approved art direction is not revoked",

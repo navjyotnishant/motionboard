@@ -54,6 +54,45 @@ def art_draft(project: str = ProjectOpt, file: Path = typer.Option(..., "--file"
     run("mb art draft", as_json, go)
 
 
+NEWER = ("a newer creative brief is approved than the one this Bible was built on; nothing was changed or "
+         "regenerated. The creator decides whether the Bible needs a revision")
+
+
+@art_app.command("seed")
+def art_seed(project: str = ProjectOpt,
+             from_brief: bool = typer.Option(False, "--from-brief", help="From the approved creative brief"),
+             out: Path = typer.Option(..., "--out", help="File to write"), as_json: bool = JsonOpt) -> None:
+    """A starter for the Bible's identity section, from the creator-confirmed entries of the approved brief."""
+
+    def go(conn, r):
+        import json
+
+        from motionboard.briefing import handoff
+        from motionboard.report import MbError
+
+        if not from_brief:
+            raise MbError("INVALID_INPUT", "mb art seed needs --from-brief")
+        p = projects.get(conn, project)
+        r.project = p["id"]
+        doc = handoff.seed(conn, p)
+        dest = Path(out).expanduser()
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        dest.write_text(json.dumps(doc, indent=2))
+        filled = [k for k, v in doc["identity"].items() if v["value"]]
+        r.data = {"file": str(dest), "from_brief_version": doc["from_brief_version"], "filled": filled,
+                  "empty": [k for k in doc["identity"] if k not in filled],
+                  "readings": len(doc["for_reference_only"]["readings"])}
+        r.verified.append(f"{len(filled)} identity fields filled, each from an entry the creator confirmed in brief "
+                          f"version {doc['from_brief_version']}")
+        r.verified.append("one file written; no art direction version was created or changed")
+        r.not_verified.append("this file is not a Bible: the production designer writes the Bible and saves it "
+                              "with mb art draft")
+        if doc["for_reference_only"]["readings"]:
+            r.not_verified.append("Motionboard's readings are listed for reference only and fill no field")
+
+    run("mb art seed", as_json, go)
+
+
 @art_app.command("check")
 def art_check(project: str = ProjectOpt, as_json: bool = JsonOpt) -> None:
     """Validate the open version (or the approved one when nothing is open)."""
@@ -66,6 +105,8 @@ def art_check(project: str = ProjectOpt, as_json: bool = JsonOpt) -> None:
         r.verified.append(f"version {res['version']} checked against the {res['profile']} profile")
         r.not_verified += [f"error: {e}" for e in res["errors"]] + [f"warning: {w}" for w in res["warnings"]]
         r.not_verified.append("whether the direction is original and serves the song: that is a creative review")
+        if res["brief_newer"]:
+            r.not_verified.append(NEWER)
 
     run("mb art check", as_json, go)
 
@@ -140,6 +181,8 @@ def art_show(project: str = ProjectOpt, version: int = typer.Option(None, "--ver
         p = projects.get(conn, project)
         r.project = p["id"]
         r.data = service.show(conn, p, version, pending, markdown)
+        if r.data["brief_newer"]:
+            r.not_verified.append(NEWER)
         if r.data["status"] != "approved":
             r.not_verified.append(f"version {r.data['version']} is {r.data['status']}; prompts follow only an "
                                   "approved version")

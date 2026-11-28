@@ -1,0 +1,18 @@
+{
+ "reply": "A few things.",
+ "proposals": [],
+ "questions": [
+  {
+   "topic": "story",
+   "text": "one?"
+  },
+  {
+   "topic": "visual",
+   "text": "two?"
+  },
+  {
+   "topic": "boundaries",
+   "text": "three?"
+  }
+ ]
+}

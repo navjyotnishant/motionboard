@@ -226,15 +226,11 @@ def add_concepts(conn: sqlite3.Connection, project_id: str, path: Path, actor: A
 
 
 def choose_concept(conn: sqlite3.Connection, project_id: str, concept_id: str, actor: Actor) -> dict:
-    c = repo.get(conn, "concept", concept_id)
-    if not c or c["project_id"] != project_id:
-        raise MbError("NOT_FOUND", f"no concept '{concept_id}' in this project")
-    with repo.tx(conn):
-        for row in repo.find(conn, "concept", project_id=project_id, chosen=1):
-            repo.update(conn, "concept", row["id"], {"chosen": False}, actor)
-        repo.update(conn, "concept", concept_id, {"chosen": True}, actor)
-        repo.update(conn, "project", project_id, {"concept_id": concept_id, "updated_at": repo.now()}, actor)
-    return repo.get(conn, "concept", concept_id)
+    # One operation with `mb concepts select` (Feature 004): chosen, status, project.concept_id and, when the
+    # project has a brief, the brief's direction stay in step. With no brief it behaves as it always did.
+    from motionboard.briefing import concepts
+
+    return concepts.select(conn, repo.get(conn, "project", project_id), concept_id, actor)
 
 
 # --- gates -------------------------------------------------------------------
