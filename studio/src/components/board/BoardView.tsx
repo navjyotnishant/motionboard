@@ -21,7 +21,11 @@ import { GateBar } from "./GateBar";
 import { ExportMenu } from "./ExportMenu";
 import { StoryList } from "./StoryList";
 import { ArtDirection } from "@/components/art/ArtDirection";
+import { Overview } from "@/components/production/Overview";
 import type { Board } from "./types";
+
+type View = "overview" | "grid" | "story" | "art";
+const isView = (v: string | null): v is View => v === "overview" || v === "grid" || v === "story" || v === "art";
 
 export function BoardView({ id }: { id: string }) {
   const toast = useToast();
@@ -32,9 +36,27 @@ export function BoardView({ id }: { id: string }) {
   const [queueOpen, setQueueOpen] = useState(false);
   const [help, setHelp] = useState(false);
   const [animatic, setAnimatic] = useState(false);
-  const [view, setView] = useState<"grid" | "story" | "art">("grid");
-  useEffect(() => { try { const v = localStorage.getItem("mb.view"); if (v === "story" || v === "grid" || v === "art") setView(v); } catch {} }, []);
-  const pick = (v: "grid" | "story" | "art") => { setView(v); try { localStorage.setItem("mb.view", v); } catch {} };
+  // Overview is the first tab and the default (Feature 005). A view named in the URL wins, then the view this
+  // browser last used, then Overview. `shot` in the URL selects that shot once the board has loaded.
+  const [view, setView] = useState<View>("overview");
+  const wanted = useRef<number | null>(null);
+  useEffect(() => {
+    try {
+      const q = new URLSearchParams(window.location.search);
+      const n = Number(q.get("shot"));
+      if (Number.isInteger(n) && n > 0) wanted.current = n;
+      const named = q.get("view");
+      const saved = localStorage.getItem("mb.view");
+      if (isView(named)) setView(named);
+      else if (wanted.current) setView("grid");
+      else if (isView(saved)) setView(saved);
+    } catch {}
+  }, []);
+  // Choosing a tab is the creator's own choice: remember it, and drop the link's parameters so a reload keeps it.
+  const pick = (v: View) => {
+    setView(v);
+    try { localStorage.setItem("mb.view", v); if (window.location.search) window.history.replaceState(null, "", window.location.pathname); } catch {}
+  };
   const [time, setTime] = useState(0);
   const [playing, setPlaying] = useState(false);
   const stopAt = useRef<number | null>(null);
@@ -66,6 +88,12 @@ export function BoardView({ id }: { id: string }) {
   }, []);
 
   const shots = useMemo(() => board?.shots ?? [], [board]);
+  useEffect(() => {
+    if (!board || wanted.current === null) return;
+    const s = board.shots.find((x) => x.ord === wanted.current);
+    wanted.current = null; // a shot number that no longer exists selects nothing
+    if (s) { setSelected(s.id); setPanel(true); setTime(s.start); if (audio.current) audio.current.currentTime = s.start; }
+  }, [board]);
   const sel = shots.find((s) => s.id === selected) || null;
   const playingShot = shots.find((s) => time >= s.start && time < s.end);
   const segment = board ? `${board.project.folder}/audio/segment.wav` : "";
@@ -93,7 +121,20 @@ export function BoardView({ id }: { id: string }) {
     a.play().catch(() => {});
   };
 
-  useShortcuts({
+  // A link inside the Overview to another view of this film switches in place; anything else navigates normally.
+  const go = (href: string, ev: React.MouseEvent) => {
+    const u = new URL(href, window.location.href);
+    if (u.pathname !== window.location.pathname || ev.metaKey || ev.ctrlKey || ev.shiftKey) return;
+    ev.preventDefault();
+    const v = u.searchParams.get("view");
+    const n = Number(u.searchParams.get("shot"));
+    const s = shots.find((x) => x.ord === n);
+    setView(isView(v) ? v : "overview");
+    window.history.replaceState(null, "", u.pathname + u.search);
+    if (s) { setSelected(s.id); setPanel(true); seek(s.start); }
+  };
+
+  useShortcuts(view === "overview" ? {} : {
     space: toggle,
     k: () => audio.current?.pause(),
     j: () => seek(Math.max(0, time - 2)),
@@ -130,9 +171,9 @@ export function BoardView({ id }: { id: string }) {
         <GateBar board={board} reload={load} />
         <span className="mx-1 h-5 w-px bg-line" />
         <span className="flex overflow-hidden rounded border border-line text-[12px]">
-          {(["grid", "story", "art"] as const).map((v) => (
+          {(["overview", "grid", "story", "art"] as const).map((v) => (
             <button key={v} data-view={v} onClick={() => pick(v)} className={`px-2 py-1 ${view === v ? "bg-s3 text-fg" : "text-fg3 hover:bg-s2"}`}>
-              {v === "grid" ? "Grid" : v === "story" ? "Story" : "Art"}
+              {v === "overview" ? "Overview" : v === "grid" ? "Grid" : v === "story" ? "Story" : "Art"}
             </button>
           ))}
         </span>
@@ -144,12 +185,14 @@ export function BoardView({ id }: { id: string }) {
       </TopBar>
       <div className="flex min-h-0 flex-1">
         <main className="scroll-thin min-w-0 flex-1 overflow-y-auto p-4">
-          {view !== "art" && shots.length === 0 && (
+          {view !== "art" && view !== "overview" && shots.length === 0 && (
             <div className="rounded-md border border-dashed border-line p-10 text-center text-fg2">
               No shots yet. Draft the board from chat or the start page.
             </div>
           )}
-          {view === "art" ? (
+          {view === "overview" ? (
+            <Overview board={board} onGo={go} />
+          ) : view === "art" ? (
             <ArtDirection board={board} reload={load} onOpenShot={(ord) => {
               const q = shots.find((x) => x.ord === ord);
               if (q) { pick("grid"); setSelected(q.id); setPanel(true); seek(q.start); }
@@ -170,19 +213,19 @@ export function BoardView({ id }: { id: string }) {
           </div>
           )}
         </main>
-        {panel && sel && (
+        {panel && sel && view !== "overview" && (
           <SidePanel board={board} shot={sel} onClose={() => setPanel(false)} reload={load} rejectSignal={rejectSignal} />
         )}
       </div>
-      <FilmStrip board={board} selected={selected} onSelect={(sid) => { setSelected(sid); const s = shots.find((q) => q.id === sid); if (s) seek(s.start); }} />
-      <Timeline board={board} time={time} playing={playing} onToggle={toggle} selected={selected} onSeek={seek} onSelect={setSelected}
+      {view !== "overview" && <FilmStrip board={board} selected={selected} onSelect={(sid) => { setSelected(sid); const s = shots.find((q) => q.id === sid); if (s) seek(s.start); }} />}
+      {view !== "overview" && <Timeline board={board} time={time} playing={playing} onToggle={toggle} selected={selected} onSeek={seek} onSelect={setSelected}
         onMoveCut={async (ord, end) => {
           const s = shots.find((q) => q.ord === ord)!;
           const r = await patchShot(s.id, s.updated_at, { end });
           if (r.status !== 200) toast("ok" in r.body ? r.body : { ok: false, command: "move", data: {}, verified: [], not_verified: [], next: null,
             error: { code: "MOVE", message: r.body.message || r.body.error || "move failed" } });
           load();
-        }} />
+        }} />}
       {queueOpen && <QueuePanel onClose={() => setQueueOpen(false)} tick={tick} />}
       {help && <KbdHelp onClose={() => setHelp(false)} />}
       {animatic && <Animatic board={board} audio={media(segment)} onClose={() => setAnimatic(false)} />}

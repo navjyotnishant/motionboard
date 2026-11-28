@@ -1,12 +1,12 @@
 import { TopBar } from "@/components/ui/TopBar";
-import { ProjectBin } from "@/components/bin/ProjectBin";
+import { ProductionHome } from "@/components/production/ProductionHome";
 
 export default function Home() {
   return (
     <div className="flex h-full flex-col">
-      <TopBar title="Projects" />
+      <TopBar title="Production" />
       <main className="scroll-thin flex-1 overflow-auto p-6">
-        <ProjectBin />
+        <ProductionHome />
       </main>
     </div>
   );

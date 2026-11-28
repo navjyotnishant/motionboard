@@ -17,6 +17,7 @@ const board = (over: Partial<Board> = {}): Board => ({
   brief: { approved: null, pending: null, led: false, gate: null, versions: [] },
   assist: { state: "not_asked", paused: false, allowed_at: null, pending_turn: null },
   turns: [], concepts: [], conceptSets: [], sources: null,
+  overview: {} as Board["overview"],
   project: { id: "P1", title: "Almost Yours", folder: "/x", aspect: "9:16", mode: "two-lovers", visual_look: "origami",
     segment_start: 0, segment_end: 10, synthetic_people: 0, theme: {} },
   analysis: null,

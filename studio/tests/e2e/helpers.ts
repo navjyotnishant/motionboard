@@ -33,6 +33,6 @@ export async function login(page: Page) {
 
 export async function openBoard(page: Page) {
   await login(page);
-  await page.goto(`/p/${project()}`);
+  await page.goto(`/p/${project()}?view=grid`); // Overview is the default tab since Feature 005
   await page.locator("[data-shot='1']").waitFor();
 }

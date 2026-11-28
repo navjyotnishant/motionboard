@@ -37,7 +37,7 @@ export function StartFlow() {
     if (concept) await mb("concepts_choose", { project, concept });
     const r = await mb("draft", { project, mode, look, shots_file: shotsFile });
     setBusy(null); toast(r);
-    if (r.ok) router.push(`/p/${project}`);
+    if (r.ok) router.push(`/p/${project}?view=grid`);
   }
 
   async function startBrief() {

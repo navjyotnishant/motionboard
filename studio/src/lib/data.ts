@@ -3,6 +3,7 @@ import "server-only";
 import fs from "node:fs";
 import path from "node:path";
 import { parseJson, raw } from "./db";
+import { activity, production, type ActivityFacts, type BriefFacts, type GateStage, type ProductionFacts, type ShotState } from "./production";
 
 const sibling = (p: string | null, ext: string) => {
   if (!p || !/\.mp4$/i.test(p)) return null;
@@ -21,21 +22,11 @@ export type ShotRow = {
   plate_base: string | null; motion_base: string | null; plate_authored: number; motion_authored: number;
 };
 
-export function listProjects() {
-  const rows = raw().prepare(
-    `SELECT p.id, p.title, p.aspect, p.mode, p.visual_look, p.folder, p.updated_at,
-       (SELECT COUNT(*) FROM shot s WHERE s.project_id = p.id) AS shots,
-       (SELECT a.path FROM asset_version a JOIN shot s ON s.id = a.shot_id
-          WHERE s.project_id = p.id AND a.kind = 'plate' AND a.active = 1 ORDER BY s.ord LIMIT 1) AS hero
-     FROM project p ORDER BY p.updated_at DESC`,
-  ).all() as Record<string, unknown>[];
-  const approvals = raw().prepare("SELECT project_id, stage FROM stage_approval WHERE approved_at IS NOT NULL").all() as
-    { project_id: string; stage: string }[];
-  return rows.map((r) => {
-    const done = approvals.filter((a) => a.project_id === r.id).map((a) => a.stage);
-    const stage = ["final", "clips", "plates", "storyboard"].find((s) => done.includes(s));
-    return { ...r, stage: stage ? `${stage} approved` : (r.shots ? "storyboard" : "new") };
-  });
+// The Production Dashboard's list: every project as the production read model sees it (lib/production.ts).
+export function productions() {
+  const db = raw();
+  const facts = gather(db, null);
+  return { projects: facts.map((f) => production(f)), brief_available: hasBriefs(db) };
 }
 
 export function board(projectId: string) {
@@ -152,6 +143,7 @@ export function board(projectId: string) {
     conceptSets,
     // Measured facts as the engine last wrote them into the brief. Never an interpretation.
     sources: ((brief.pending ?? brief.approved)?.body?.identity as { measured?: unknown } | undefined)?.measured ?? null,
+    overview: overviewOf(pid),
     critiques: critiques.map((c) => ({
       ...c, findings: parseJson(c.findings, []), checked: parseJson(c.checked, []), not_checked: parseJson(c.not_checked, []),
     })),
@@ -222,4 +214,153 @@ export function queue() {
     { value: string } | undefined;
   const paused = parseJson<boolean>(pausedRow?.value, false);
   return { jobs: jobs.map((j) => ({ ...j, settings: parseJson(j.settings as string, {}) })), guard, samples, paused };
+}
+
+// ---- Production read model (Feature 005). Reads only; every value comes from rows the engine wrote. ----
+
+type Db = ReturnType<typeof raw>;
+const hasBriefs = (db: Db) => !!db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'creative_brief'").get();
+
+/**
+ * The facts for every project, or for one, from a fixed number of grouped queries (research R9). The home and the
+ * Overview both go through here, so they see the same facts.
+ */
+function gather(db: Db, only: string | null): ProductionFacts[] {
+  const on = (col: string) => (only ? ` AND ${col} = ?` : "");
+  const arg = only ? [only] : [];
+  const projects = db.prepare(
+    `SELECT id, title, aspect, mode, visual_look, idea, segment_start, segment_end, created_at, updated_at
+     FROM project WHERE 1 = 1${on("id")} ORDER BY updated_at DESC`).all(...arg) as ProductionFacts["project"][];
+  const shots = db.prepare(`SELECT project_id, id, ord, state, dirty FROM shot WHERE 1 = 1${on("project_id")} ORDER BY ord`).all(...arg) as
+    { project_id: string; id: string; ord: number; state: ShotState; dirty: number }[];
+  const assets = db.prepare(
+    `SELECT s.project_id, s.ord, a.id, a.kind, a.path FROM asset_version a JOIN shot s ON s.id = a.shot_id
+     WHERE a.active = 1 AND a.kind IN ('plate', 'clip')${on("s.project_id")} ORDER BY s.ord`).all(...arg) as
+    { project_id: string; ord: number; id: string; kind: string; path: string | null }[];
+  const approvals = db.prepare(`SELECT project_id, stage, approved_at FROM stage_approval WHERE 1 = 1${on("project_id")}`).all(...arg) as
+    { project_id: string; stage: GateStage; approved_at: string | null }[];
+  const art = db.prepare(
+    `SELECT project_id, version, profile, status, impact, approved_at FROM art_direction
+     WHERE status != 'superseded'${on("project_id")} ORDER BY version`).all(...arg) as
+    { project_id: string; version: number; profile: string; status: string; impact: string; approved_at: string | null }[];
+  const jobs = db.prepare(
+    `SELECT project_id, kind, state, stop_reason, suggestion, ended_at, ord FROM (
+       SELECT j.project_id, j.kind, j.state, j.stop_reason, j.suggestion, j.ended_at, s.ord,
+         ROW_NUMBER() OVER (PARTITION BY j.project_id, j.shot_id, j.kind ORDER BY j.created_at DESC, j.rowid DESC) AS rn
+       FROM render_job j LEFT JOIN shot s ON s.id = j.shot_id WHERE 1 = 1${on("j.project_id")}) WHERE rn = 1`).all(...arg) as
+    ({ project_id: string } & ProductionFacts["jobs"][number])[];
+  const requests = db.prepare(
+    `SELECT project_id, ord, state FROM (
+       SELECT s.project_id, s.ord, r.state,
+         ROW_NUMBER() OVER (PARTITION BY r.shot_id ORDER BY r.created_at DESC, r.rowid DESC) AS rn
+       FROM plate_request r JOIN shot s ON s.id = r.shot_id WHERE 1 = 1${on("s.project_id")}) WHERE rn = 1 AND state = 'failed'`).all(...arg) as
+    { project_id: string; ord: number; state: string }[];
+  const critiques = db.prepare(
+    `SELECT project_id, id, stage, role, verdict, summary, created_at FROM critique
+     WHERE resolved_at IS NULL AND verdict IN ('revise', 'blocked')${on("project_id")} ORDER BY created_at`).all(...arg) as
+    ({ project_id: string } & ProductionFacts["critiques"][number])[];
+  const delivery = db.prepare(`SELECT project_id, cover_path, target_folder FROM delivery WHERE 1 = 1${on("project_id")}`).all(...arg) as
+    { project_id: string; cover_path: string | null; target_folder: string | null }[];
+  const briefs = briefRows(db, only);
+
+  const by = <T extends { project_id: string }>(rows: T[]) => {
+    const m = new Map<string, T[]>();
+    for (const r of rows) { const l = m.get(r.project_id); if (l) l.push(r); else m.set(r.project_id, [r]); }
+    return (id: string) => m.get(id) ?? [];
+  };
+  const [shotsOf, assetsOf, approvalsOf, artOf, jobsOf, requestsOf, critiquesOf, deliveryOf] =
+    [by(shots), by(assets), by(approvals), by(art), by(jobs), by(requests), by(critiques), by(delivery)] as const;
+
+  return projects.map((project) => {
+    const id = project.id;
+    const versions = artOf(id);
+    const approved = versions.find((v) => v.status === "approved") ?? null;
+    const pending = versions.find((v) => v.status === "draft" || v.status === "in_review") ?? null;
+    const latest = versions[versions.length - 1];
+    // Shots whose asset in use was made under an earlier direction: the same rule as directionChanged() in lib/art.ts.
+    const impact = parseJson<{ shots?: { shot: number; assets?: { id: string }[] }[] }>(approved?.impact, {});
+    const inUse = new Set(assetsOf(id).map((a) => a.id));
+    const stale = new Set((impact.shots ?? []).filter((s) => (s.assets ?? []).some((a) => inUse.has(a.id))).map((s) => s.shot));
+    const d = deliveryOf(id)[0] ?? null;
+    const cover = d?.cover_path && fs.existsSync(d.cover_path) ? d.cover_path : null;
+    const plate = assetsOf(id).find((a) => a.kind === "plate" && a.path)?.path ?? null;
+    const shown = pending?.status === "in_review" ? pending : approved ?? pending;
+    return {
+      project,
+      artwork: cover ?? plate,
+      shots: shotsOf(id).map((s) => ({ ord: s.ord, state: s.state, dirty: !!s.dirty, stale: stale.has(s.ord) })),
+      approvals: approvalsOf(id).map(({ stage, approved_at }) => ({ stage, approved_at })),
+      art: { status: (shown?.status ?? "none") as ProductionFacts["art"]["status"], version: shown?.version ?? null,
+        approved_at: approved?.approved_at ?? null, required: !!latest && latest.profile === "full" && !approved },
+      jobs: jobsOf(id).map(({ ord, kind, state, stop_reason, suggestion, ended_at }) => ({ ord, kind, state, stop_reason, suggestion, ended_at })),
+      plateRequests: requestsOf(id).map(({ ord, state }) => ({ ord, state })),
+      critiques: critiquesOf(id).map(({ id: cid, stage, role, verdict, summary, created_at }) => ({ id: cid, stage, role, verdict, summary, created_at })),
+      delivered: d ? { target_folder: d.target_folder } : null,
+      brief: briefs(id),
+    };
+  });
+}
+
+/**
+ * The one place that knows Feature 004's creative_brief table (research R10). Without the table every project's
+ * brief is "not available". With it: status, version and the entries the creator confirmed, nothing else. The
+ * body is read defensively; an unexpected shape yields status and version only. Nothing is ever written.
+ */
+function briefRows(db: Db, only: string | null): (id: string) => BriefFacts {
+  if (!hasBriefs(db)) return () => ({ available: false });
+  let rows: { project_id: string; version: number; status: string; body: string | null }[] = [];
+  try {
+    rows = db.prepare(`SELECT project_id, version, status, body FROM creative_brief
+      WHERE status != 'superseded'${only ? " AND project_id = ?" : ""} ORDER BY version`).all(...(only ? [only] : [])) as typeof rows;
+  } catch {
+    return () => ({ available: true, status: "none", version: null, revision: null, intention: [], experience: [], emotion: [] });
+  }
+  type Entry = { text?: unknown; label?: unknown; provenance?: unknown; aspect?: unknown };
+  const mine = (list: unknown, keep: (e: Entry) => boolean = () => true): string[] =>
+    (Array.isArray(list) ? list as Entry[] : []).filter((e) => e && e.provenance === "confirmed" && keep(e))
+      .map((e) => String(e.text ?? e.label ?? "").trim()).filter(Boolean);
+  return (id) => {
+    const own = rows.filter((r) => r.project_id === id);
+    const approved = own.find((r) => r.status === "approved") ?? null;
+    const open = own.find((r) => r.status === "draft" || r.status === "in_review") ?? null;
+    const shown = approved ?? open;
+    if (!shown) return { available: true, status: "none", version: null, revision: null, intention: [], experience: [], emotion: [] };
+    const body = parseJson<Record<string, unknown>>(shown.body, {});
+    const emo = (body.emotion && typeof body.emotion === "object" ? body.emotion : {}) as Record<string, unknown>;
+    const stagesOf = (Array.isArray(emo.stages) ? emo.stages as (Entry & { order?: number })[] : [])
+      .slice().sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+    const status = (open?.status === "in_review" ? "in_review" : approved ? "approved" : open!.status) as "draft" | "in_review" | "approved";
+    return {
+      available: true, status, version: status === "in_review" ? open!.version : shown.version,
+      revision: approved && open ? open.version : null,
+      intention: mine(body.intention), experience: mine(body.audience, (e) => e.aspect === "experience"),
+      emotion: [...mine([emo.start]), ...mine(stagesOf), ...mine([emo.aftertaste])],
+    };
+  };
+}
+
+/** What the Overview tab adds to the board: the same production the home shows, and the film's recent activity. */
+function overviewOf(pid: string) {
+  const db = raw();
+  const facts = gather(db, pid)[0];
+  const notes = db.prepare(
+    `SELECT n.at, n.decision, a.kind, s.ord FROM review_note n JOIN asset_version a ON a.id = n.asset_version_id
+     JOIN shot s ON s.id = a.shot_id WHERE s.project_id = ? ORDER BY n.at DESC LIMIT 20`).all(pid) as ActivityFacts["notes"];
+  const jobs = db.prepare(
+    `SELECT j.ended_at, j.state, j.kind, s.ord FROM render_job j LEFT JOIN shot s ON s.id = j.shot_id
+     WHERE j.project_id = ? AND j.ended_at IS NOT NULL ORDER BY j.ended_at DESC LIMIT 20`).all(pid) as ActivityFacts["jobs"];
+  const art = db.prepare("SELECT version, created_at, approved_at FROM art_direction WHERE project_id = ? ORDER BY version DESC LIMIT 10")
+    .all(pid) as ActivityFacts["art"];
+  const critiques = db.prepare("SELECT created_at, role, verdict FROM critique WHERE project_id = ? ORDER BY created_at DESC LIMIT 10")
+    .all(pid) as ActivityFacts["critiques"];
+  const concept = db.prepare(
+    "SELECT title, premise FROM concept WHERE project_id = ? AND chosen = 1").get(pid) as
+    { title: string; premise: string } | undefined;
+  return {
+    production: production(facts),
+    activity: activity({ project: { id: pid, created_at: facts.project.created_at }, approvals: facts.approvals, art, notes, jobs, critiques }),
+    brief: facts.brief,
+    idea: facts.project.idea || "",
+    concept: concept ?? null,
+  };
 }

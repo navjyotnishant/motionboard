@@ -1,3 +1,4 @@
+import type { Activity, BriefFacts, Production } from "@/lib/production";
 export type Shot = {
   id: string; ord: number; start: number; end: number; frames: number; lyric: string; visual: string;
   action: string; camera: string; has_figure: boolean; lip_sync: boolean; plate_prompt: string;
@@ -99,6 +100,9 @@ export type Board = {
   conceptSets: ConceptSet[];
   sources: Sources | null;
   critiques: Critique[];
+  // Feature 005: the production read model for this film, as the dashboard shows it, and its recent activity
+  overview: { production: Production; activity: Activity[]; brief: BriefFacts; idea: string;
+    concept: { title: string; premise: string } | null };
 };
 
 export const activeAsset = (b: Board, shotId: string, kind: "plate" | "clip") =>
