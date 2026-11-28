@@ -320,6 +320,7 @@ test("a review opens where it is read: a challenge in the brief's Concepts, a cr
     const shown = page.locator("[data-challenges] [data-challenge='KCH1']");
     await expect(shown).toBeVisible();
     await expect(shown).toHaveAttribute("data-focused", "true");
+    await expect(shown).toBeInViewport(); // still in view once the panels above it have loaded
     await expect(shown).toContainText("The ending lets everyone off too easily.");
     await expect(page.locator("[data-brief-document]")).toHaveCount(0); // the Concepts tab, not the brief
 

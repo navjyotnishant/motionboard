@@ -2,7 +2,7 @@
 // Concept directions. Showing them selects nothing. The Director's Recommendation is an argument, with "I agree"
 // and "I disagree": neither selects a direction. "Select this direction" is its own control on each card, the
 // creator's own act, and can be changed until the brief is approved. There is no draft button here.
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { mb } from "@/lib/client";
 import { useToast } from "@/components/ui/Toast";
 import type { Board, Concept } from "@/components/board/types";
@@ -24,10 +24,14 @@ const STATUS: Record<Concept["status"], string> = { explored: "Explored", shortl
 export function Concepts({ board, info, reload, focus }: { board: Board; info: AssistInfo | null; reload: () => void;
   focus?: string | null }) {
   const toast = useToast();
-  // A challenge named in the link is scrolled into view and marked, once it has loaded.
-  const shown = !!focus && board.critiques.some((c) => c.id === focus);
+  // A challenge named in the link is scrolled into view and marked, once it and the panels above it (the consent
+  // question appears when the assist status arrives) have loaded. Once per challenge, so a reload does not jump.
+  const shown = !!focus && board.critiques.some((c) => c.id === focus) && info !== null;
+  const scrolled = useRef<string | null>(null);
   useEffect(() => {
-    if (shown) document.querySelector(`[data-challenge="${CSS.escape(focus!)}"]`)?.scrollIntoView({ block: "center" });
+    if (!shown || scrolled.current === focus) return;
+    scrolled.current = focus!;
+    requestAnimationFrame(() => document.querySelector(`[data-challenge="${CSS.escape(focus!)}"]`)?.scrollIntoView({ block: "center" }));
   }, [shown, focus]);
   const project = board.project.id;
   const [busy, setBusy] = useState<string | null>(null);

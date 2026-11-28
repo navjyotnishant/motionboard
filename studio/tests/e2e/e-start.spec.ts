@@ -130,6 +130,7 @@ test("Quick Start: an incomplete answer, a failed save and a failed selection sh
     await cards.first().getByRole("button", { name: "Use this concept" }).click();
     await expect(page.locator("[data-start-error]")).toContainText("The concept could not be selected, so no board was drafted");
     await expect(page.locator("[data-start-error]")).toContainText("e2e: selection failed");
+    await expect(page.locator("[data-start-error]")).toBeInViewport(); // beside the card that was used, not off screen
     await expect(page).toHaveURL(/\/new$/);
     expect(Number(sql(`SELECT count(*) FROM shot WHERE project_id = '${pid}';`))).toBe(0);
     expect(sql(`SELECT coalesce(concept_id, '') FROM project WHERE id = '${pid}';`)).toBe("");
