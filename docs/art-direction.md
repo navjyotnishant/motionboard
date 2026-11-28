@@ -28,6 +28,10 @@ The shape is [specs/003-creative-direction-system/contracts/art-direction.schema
 
 **Profiles.** `compact` needs a concept, a world description and a palette, and never blocks anything: use it for travel videos, mood loops and lyric videos. `full` needs the narrative parts (premise, intention, metaphor, why it fits the song, physical rules, two or more colours, light, camera, motifs that evolve and pay off, motion rules, what never changes), and plates wait until you approve it.
 
+## From a creative brief
+
+A Bible can start from an approved [creative brief](creative-brief.md): `mb art seed -p <id> --from-brief --out seed.json` writes a starter filled only from entries you confirmed, each field naming the entry it came from. It is a starting point for the designer, not a Bible. The Bible then records the brief version it was built on, and `mb art show` reports when a newer brief has been approved. Nothing is changed by that report.
+
 ## Versions and approval
 
 ```bash

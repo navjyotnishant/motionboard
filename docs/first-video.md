@@ -4,6 +4,19 @@ With the Claude plugin, the crew skills run these steps for you and stop at ever
 
 Example: a 9:16 reel for a song called "Paper Boats".
 
+## 0. Creative brief (optional)
+
+Before the writer, you can set down what the film is for, who it is for and what it must feel like. Claude can talk it through with you once you allow it for this project.
+
+```bash
+mb brief start -p <id>
+mb brief set -p <id> --section intention --text "what was almost said"
+mb brief set -p <id> --section audience --text "a held breath that lets go" --aspect experience
+mb brief approve -p <id>                 # after you say yes
+```
+
+In a project with a brief, the storyboard waits for an approved one. Details: [creative-brief.md](creative-brief.md).
+
 ## 1. Writer: concept, story and words
 
 The writer picks what the video is about before anyone thinks about pictures.
@@ -70,7 +83,7 @@ mb art submit -p <id>
 mb art approve -p <id>        # only after you say yes; or in the Studio's Art view
 ```
 
-The director reviews it before you do. Once approved, every shot's prompts follow it, and a full Bible must be approved before plates. Details: [art-direction.md](art-direction.md).
+The director reviews it before you do. Once approved, every shot's prompts follow it, and a full Bible must be approved before plates. With an approved creative brief, `mb art seed -p <id> --from-brief --out seed.json` gives the designer a starter filled only from what you confirmed. Details: [art-direction.md](art-direction.md).
 
 ## 6. Cinematographer: plates and clips
 
