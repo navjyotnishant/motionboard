@@ -1,6 +1,7 @@
 "use client";
 // The four review gates. Each shows its state; the next one offers one action. A gate that cannot pass yet
 // is disabled with the reason. Paid plates stop at a cost confirm modal.
+import Link from "next/link";
 import { useState } from "react";
 import { mb, type Report } from "@/lib/client";
 import { useToast } from "@/components/ui/Toast";
@@ -16,7 +17,8 @@ function reasons(b: Board): Record<Stage, string | null> {
   const clips = b.shots.filter((s) => s.state === "clip_approved").length;
   const art = b.artDirection?.required ? "approve the art direction first (Art view)" : null;
   return {
-    storyboard: n ? null : "draft the board first",
+    // A project that has a brief drafts its storyboard only after a brief version is approved (engine rule).
+    storyboard: b.brief?.gate ? "the storyboard waits for the creative brief" : n ? null : "draft the board first",
     plates: art ?? (plates === n && n ? null : `${n - plates} of ${n} plates not approved`),
     clips: clips === n && n ? null : `${n - clips} of ${n} clips not approved`,
     final: null,
@@ -67,6 +69,13 @@ export function GateBar({ board, reload }: { board: Board; reload: () => void })
           </div>
         ))}
       </div>
+      {next === "storyboard" && board.brief?.gate && (
+        <span data-brief-gate className="flex items-center gap-2 text-[12px] text-warn">
+          The storyboard waits for the creative brief
+          <Link className={quiet} href={`/p/${pid}/brief`}>Open the brief</Link>
+          <button className={quiet} disabled={!!busy} onClick={() => act("discard", "brief_discard")}>Discard the draft brief</button>
+        </span>
+      )}
       {next === "plates" && board.artDirection?.required && (
         <span data-art-gate className="text-[12px] text-warn">Plates wait for the art direction</span>
       )}

@@ -1,6 +1,9 @@
 "use client";
-// A few questions, then three concept cards side by side. Pick one to draft the board from its shot ideas.
+// Quick Start: a few questions, then three concept cards side by side. Pick one to draft the board from its shot
+// ideas. It uses the creator's Claude, so it sits behind the same consent panel and the same restricted call as
+// Creative Discovery: nothing is sent before the creator allows it for this project.
 import { useState } from "react";
+import { canAsk, ConsentPanel, useAssist, whyNot } from "@/components/assist/Assist";
 import type { Look } from "./TemplatePicker";
 
 export type Concept = {
@@ -15,6 +18,8 @@ export function BrainstormForm({ project, looks, busy, onPick }: {
   const [concepts, setConcepts] = useState<Concept[] | null>(null);
   const [thinking, setThinking] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const { info, reload } = useAssist(project, "quick_start");
+  const ask = canAsk(info);
 
   async function go() {
     setThinking(true); setError(null);
@@ -22,7 +27,7 @@ export function BrainstormForm({ project, looks, busy, onPick }: {
       body: JSON.stringify({ project_id: project, answers }) });
     const j = await r.json();
     setThinking(false);
-    if (!r.ok) { setError(j.message || j.error); return; }
+    if (!r.ok) { setError(j.message || j.error); reload(); return; }
     setConcepts(j.concepts);
   }
 
@@ -32,7 +37,8 @@ export function BrainstormForm({ project, looks, busy, onPick }: {
   );
 
   return (
-    <div>
+    <div data-quick-start>
+      <div className="mb-3"><ConsentPanel project={project} kind="quick_start" info={info} what="Quick Start" onChange={reload} /></div>
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         {field("mood", "Mood", "tender, late night")}
         {field("world", "World", "a river city in the rain")}
@@ -44,9 +50,10 @@ export function BrainstormForm({ project, looks, busy, onPick }: {
           </select></label>
       </div>
       <div className="mt-3 flex items-center gap-3">
-        <button disabled={thinking} onClick={go} className="rounded border border-line px-4 py-1.5 text-fg hover:bg-s3">
+        <button disabled={thinking || !ask} title={whyNot(info) || ""} onClick={go} className="rounded border border-line px-4 py-1.5 text-fg hover:bg-s3 disabled:opacity-50">
           {thinking ? "Claude is thinking (up to a minute)…" : concepts ? "Three new concepts" : "Brainstorm three concepts"}
         </button>
+        {!ask && <span data-why-not className="text-[12px] text-fg3">{whyNot(info)}</span>}
         {error && <span className="text-bad">{error}</span>}
       </div>
       {concepts && (

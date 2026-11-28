@@ -4,6 +4,7 @@ import "server-only";
 import { execFile } from "node:child_process";
 import { z } from "zod";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { ENGINE_ROOT } from "./config";
 
@@ -30,6 +31,18 @@ const word = z.string().regex(/^[a-z0-9-]{1,40}$/);
 const text = z.string().max(4000);
 const file = z.string().min(1).max(1000);
 const shots = z.string().regex(/^[0-9, ]{1,200}$/).optional();
+// Creative brief (Feature 004). Every action here is the creator path: the creator's own click or edit.
+const entry = z.string().regex(/^E[0-9A-Z]{2,16}$/);
+const stamp = z.string().regex(/^[0-9TZ:.\-]{10,40}$/).optional();
+const SECTION = z.enum(["intention", "audience", "direction", "metaphor", "characters", "boundaries", "preferences",
+  "production", "open_questions", "rationale"]);
+const KIND = z.enum(["non_negotiable", "avoid", "strong_preference", "creative_freedom", "constraint", "risk"]);
+const ASPECT = z.enum(["who", "experience", "platform", "discovery", "central", "opportunity"]);
+const stage = z.object({ label: z.string().min(1).max(200), from: z.number().min(0).optional(), to: z.number().min(0).optional(),
+  change: z.string().max(600).optional(), peak: z.boolean().optional() });
+const ARC = z.object({ start: z.string().max(400).optional(), stages: z.array(stage).max(24).optional(),
+  resolution: z.object({ type: z.enum(["resolved", "unresolved", "open"]), text: z.string().max(600).optional() }).optional(),
+  aftertaste: z.string().max(400).optional() });
 
 const ACTIONS = {
   draft: z.object({ project: id, mode: word, look: word, replace: z.boolean().optional(), shots_file: file.optional() }),
@@ -85,10 +98,41 @@ const ACTIONS = {
   sheet: z.object({ project: id, kind: z.enum(["storyboard", "plates", "clips"]).optional() }),
   finish: z.object({ project: id }),
   theme_set: z.object({ project: id, pairs: z.array(z.string().max(400)).max(30) }),
+  // Consent: the same project_assist row the CLI and the chat skills use. The Studio's click is the creator's act.
+  assist: z.object({ project: id, action: z.enum(["allow", "decline", "pause", "resume"]) }),
+  brief_start: z.object({ project: id }),
+  brief_set: z.object({ project: id, section: SECTION, text: z.string().min(1).max(4000), kind: KIND.optional(),
+    aspect: ASPECT.optional(), about: z.string().max(60).optional(), if_updated_at: stamp }),
+  brief_edit: z.object({ project: id, entry, text: z.string().min(1).max(4000), if_updated_at: stamp }),
+  brief_confirm: z.object({ project: id, entry, kind: KIND.optional(), if_updated_at: stamp }),
+  brief_reject: z.object({ project: id, entry, reason: z.string().max(1000).optional(), if_updated_at: stamp }),
+  brief_resolve: z.object({ project: id, entry, by: entry.optional(), if_updated_at: stamp }),
+  brief_remove: z.object({ project: id, entry, if_updated_at: stamp }),
+  brief_emotion: z.object({ project: id, arc: ARC, if_updated_at: stamp }),
+  brief_skip: z.object({ project: id, question: z.number().int().min(1).max(2), leave_open: z.boolean().optional() }),
+  brief_submit: z.object({ project: id }),
+  brief_send_back: z.object({ project: id, note: z.string().min(1).max(2000) }),
+  brief_approve: z.object({ project: id }),
+  brief_discard: z.object({ project: id }),
+  brief_ref_remove: z.object({ project: id, id: z.string().regex(/^R[0-9A-Z]{2,16}$/) }),
+  concept_status: z.object({ project: id, concept: id, to: z.enum(["shortlisted", "rejected", "explored"]),
+    reason: z.string().max(1000).optional() }),
+  concept_select: z.object({ project: id, concept: id }),
+  concept_recommendation: z.object({ project: id, set: id, accept: z.boolean(), reason: z.string().max(1000).optional() }),
+  art_seed: z.object({ project: id, out: file }),
 } as const;
 
 export type Action = keyof typeof ACTIONS;
 export const ACTION_NAMES = Object.keys(ACTIONS) as Action[];
+
+const stale = (a: { if_updated_at?: string }) => (a.if_updated_at ? ["--if-updated-at", a.if_updated_at] : []);
+
+/** `mb brief emotion` reads the arc from a file; the validated object is written to a temporary one. */
+function jsonFile(value: unknown): string {
+  const f = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "mb-arc-")), "arc.json");
+  fs.writeFileSync(f, JSON.stringify(value));
+  return f;
+}
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 function argv(action: Action, a: any): string[] {
@@ -145,6 +189,29 @@ function argv(action: Action, a: any): string[] {
     case "critique_resolve": return ["critique", "resolve", ...p, "--id", a.id];
     case "override_clear": return ["shot", "override", "clear", ...p, "--shot", String(a.shot), "--part", a.part];
     case "override_keep": return ["shot", "override", "keep", ...p, "--shot", String(a.shot), "--part", a.part];
+    case "assist": return ["assist", ...p, `--${a.action}`];
+    case "brief_start": return ["brief", "start", ...p];
+    case "brief_set": return ["brief", "set", ...p, "--section", a.section, "--text", a.text,
+      ...(a.kind ? ["--kind", a.kind] : []), ...(a.aspect ? ["--aspect", a.aspect] : []),
+      ...(a.about ? ["--about", a.about] : []), ...stale(a)];
+    case "brief_edit": return ["brief", "edit", ...p, "--entry", a.entry, "--text", a.text, ...stale(a)];
+    case "brief_confirm": return ["brief", "confirm", ...p, "--entry", a.entry, ...(a.kind ? ["--kind", a.kind] : []), ...stale(a)];
+    case "brief_reject": return ["brief", "reject", ...p, "--entry", a.entry, ...(a.reason ? ["--reason", a.reason] : []), ...stale(a)];
+    case "brief_resolve": return ["brief", "resolve", ...p, "--entry", a.entry, ...(a.by ? ["--by", a.by] : []), ...stale(a)];
+    case "brief_remove": return ["brief", "remove", ...p, "--entry", a.entry, ...stale(a)];
+    case "brief_emotion": return ["brief", "emotion", ...p, "--file", jsonFile(a.arc), ...stale(a)];
+    case "brief_skip": return ["brief", "turn", ...p, a.leave_open ? "--leave-open" : "--skip", "--question", String(a.question)];
+    case "brief_submit": return ["brief", "submit", ...p];
+    case "brief_send_back": return ["brief", "send-back", ...p, "--note", a.note];
+    case "brief_approve": return ["brief", "approve", ...p, "--via", "studio"];
+    case "brief_discard": return ["brief", "discard", ...p];
+    case "brief_ref_remove": return ["brief", "ref", "remove", ...p, "--id", a.id];
+    case "concept_status": return ["concepts", "status", ...p, "--concept", a.concept, "--to", a.to,
+      ...(a.reason ? ["--reason", a.reason] : [])];
+    case "concept_select": return ["concepts", "select", ...p, "--concept", a.concept];
+    case "concept_recommendation": return ["concepts", "recommendation", ...p, "--set", a.set,
+      a.accept ? "--accept" : "--reject", ...(a.reason ? ["--reason", a.reason] : [])];
+    case "art_seed": return ["art", "seed", ...p, "--from-brief", "--out", a.out];
   }
 }
 

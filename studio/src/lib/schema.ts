@@ -74,6 +74,14 @@ export const concept = sqliteTable("concept", {
   heroImageIdea: text("hero_image_idea").notNull(),
   sampleShots: text("sample_shots").notNull(),
   chosen: integer("chosen", { mode: "boolean" }).notNull(),
+  // 0005 creative brief
+  body: text("body").notNull(),
+  status: text("status", { enum: ["explored", "shortlisted", "rejected", "selected"] }).notNull(),
+  parents: text("parents").notNull(),
+  setId: text("set_id"),
+  origin: text("origin", { enum: ["brainstorm", "brief", "combined", "alternative", "creator"] }).notNull(),
+  rejectReason: text("reject_reason").notNull(),
+  createdAt: text("created_at"),
 });
 
 export const character = sqliteTable("character", {
@@ -241,6 +249,7 @@ export const artDirection = sqliteTable("art_direction", {
   createdVia: text("created_via", { enum: ["chat", "studio", "worker"] }).notNull(),
   approvedAt: text("approved_at"),
   approvedVia: text("approved_via", { enum: ["chat", "studio"] }),
+  briefId: text("brief_id"), // 0005: the approved brief version this Bible version was built on
 });
 
 export const characterReference = sqliteTable("character_reference", {
@@ -258,8 +267,9 @@ export const characterReference = sqliteTable("character_reference", {
 export const critique = sqliteTable("critique", {
   id: text("id").primaryKey(),
   projectId: text("project_id").notNull(),
-  stage: text("stage", { enum: ["concept", "art_direction", "plate", "rough_cut"] }).notNull(),
-  role: text("role", { enum: ["director", "production_designer", "cinematographer", "editor", "emotion_editor", "creator"] }).notNull(),
+  stage: text("stage", { enum: ["concept", "art_direction", "plate", "rough_cut", "brief"] }).notNull(),
+  role: text("role", { enum: ["director", "production_designer", "cinematographer", "editor", "emotion_editor", "creator",
+    "creative_developer"] }).notNull(),
   verdict: text("verdict", { enum: ["ready", "revise", "blocked"] }).notNull(),
   summary: text("summary").notNull(),
   findings: text("findings").notNull(),
@@ -268,6 +278,63 @@ export const critique = sqliteTable("critique", {
   artDirectionId: text("art_direction_id"),
   createdAt: text("created_at").notNull(),
   resolvedAt: text("resolved_at"),
+});
+
+// 0005 creative brief, the discovery conversation, project consent, concept sets
+export const creativeBrief = sqliteTable("creative_brief", {
+  id: text("id").primaryKey(),
+  projectId: text("project_id").notNull(),
+  version: integer("version").notNull(),
+  status: text("status", { enum: ["draft", "in_review", "approved", "superseded"] }).notNull(),
+  body: text("body").notNull(),
+  note: text("note").notNull(),
+  basedOn: text("based_on"),
+  changes: text("changes").notNull(),
+  createdAt: text("created_at").notNull(),
+  updatedAt: text("updated_at").notNull(),
+  createdVia: text("created_via", { enum: ["chat", "studio"] }).notNull(),
+  approvedAt: text("approved_at"),
+  approvedVia: text("approved_via", { enum: ["chat", "studio"] }),
+});
+
+export const briefTurn = sqliteTable("brief_turn", {
+  id: text("id").primaryKey(),
+  projectId: text("project_id").notNull(),
+  seq: integer("seq").notNull(),
+  speaker: text("speaker", { enum: ["creator", "motionboard"] }).notNull(),
+  kind: text("kind", { enum: ["question", "answer", "skip", "proposal", "note", "explore", "challenge"] }).notNull(),
+  topic: text("topic").notNull(),
+  text: text("text").notNull(),
+  questions: text("questions").notNull(),
+  proposals: text("proposals").notNull(),
+  replyTo: integer("reply_to"),
+  model: text("model"),
+  surface: text("surface", { enum: ["chat", "studio"] }).notNull(),
+  createdAt: text("created_at").notNull(),
+});
+
+// Read only in the Studio: consent is written by `mb assist` alone.
+export const projectAssist = sqliteTable("project_assist", {
+  projectId: text("project_id").primaryKey(),
+  assist: text("assist", { enum: ["not_asked", "allowed", "declined"] }).notNull(),
+  paused: integer("paused", { mode: "boolean" }).notNull(),
+  allowedAt: text("allowed_at"),
+  allowedVia: text("allowed_via", { enum: ["chat", "studio"] }),
+  note: text("note").notNull(),
+  updatedAt: text("updated_at").notNull(),
+});
+
+export const conceptSet = sqliteTable("concept_set", {
+  id: text("id").primaryKey(),
+  projectId: text("project_id").notNull(),
+  briefId: text("brief_id"),
+  distinctOk: integer("distinct_ok", { mode: "boolean" }).notNull(),
+  notes: text("notes").notNull(),
+  recommendation: text("recommendation").notNull(),
+  recommendationState: text("recommendation_state", { enum: ["proposed", "accepted", "rejected"] }).notNull(),
+  rejectReason: text("reject_reason").notNull(),
+  forced: integer("forced", { mode: "boolean" }).notNull(),
+  createdAt: text("created_at").notNull(),
 });
 
 export type Project = typeof project.$inferSelect;

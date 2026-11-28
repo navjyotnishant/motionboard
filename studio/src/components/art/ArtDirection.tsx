@@ -82,6 +82,12 @@ export function ArtDirection({ board, reload, onOpenShot }: { board: Board; relo
           <span className="h-2 w-2 rounded-full" style={{ background: TONE[status.tone] }} />
           {status.label}
         </span>
+        {shown && board.brief?.led && (
+          <span data-art-brief className="text-[12px] text-fg3">
+            {shown.brief_version ? `Built on creative brief v${shown.brief_version}` : "Made without a creative brief"}
+            {shown.brief_newer ? ". A newer brief is approved; nothing was changed, and whether to revise this is your call." : ""}
+          </span>
+        )}
         {ad.approved && ad.pending && (
           <span className="flex overflow-hidden rounded border border-line text-[12px]">
             {(["pending", "approved"] as const).map((w) => (

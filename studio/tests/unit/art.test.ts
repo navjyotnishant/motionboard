@@ -14,6 +14,9 @@ const v = (over: Partial<ArtVersion>): ArtVersion => ({
 
 const board = (over: Partial<Board> = {}): Board => ({
   seq: 0, adapters: [], jobs: [], approvals: [], characters: [], critiques: [],
+  brief: { approved: null, pending: null, led: false, gate: null, versions: [] },
+  assist: { state: "not_asked", paused: false, allowed_at: null, pending_turn: null },
+  turns: [], concepts: [], conceptSets: [], sources: null,
   project: { id: "P1", title: "Almost Yours", folder: "/x", aspect: "9:16", mode: "two-lovers", visual_look: "origami",
     segment_start: 0, segment_end: 10, synthetic_people: 0, theme: {} },
   analysis: null,
