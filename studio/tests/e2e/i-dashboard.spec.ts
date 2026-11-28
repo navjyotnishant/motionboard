@@ -310,3 +310,31 @@ test("forty films load in under a second with a fixed number of queries", async 
     execFileSync("sqlite3", [db, "DELETE FROM project WHERE id LIKE 'PERF%';"]);
   }
 });
+
+test("a plate whose file is gone shows File missing, not a broken image", async ({ page }) => {
+  // A project folder deleted or moved outside Motionboard leaves rows pointing at files that are not there. The
+  // plate behind "E2E Review"'s artwork is moved aside in the throwaway folder, and put back afterwards.
+  await login(page);
+  const p = (await (await page.request.get("/api/projects")).json()).projects
+    .find((x: { id: string }) => x.id === id("review")) as { artwork: string };
+  expect(p.artwork).toBeTruthy();
+  const aside = `${p.artwork}.away`;
+  fs.renameSync(p.artwork, aside);
+  try {
+    const url = `/api/media?path=${encodeURIComponent(p.artwork)}`;
+    expect((await page.request.get(url)).status()).toBe(404);
+    expect((await page.request.get(`/api/media?path=${encodeURIComponent("/etc/hosts")}`)).status()).toBe(403); // still forbidden
+    expect((await page.request.get(`/api/media?path=${encodeURIComponent(`${p.artwork}/../../../../../../etc/nope`)}`)).status()).toBe(403);
+
+    await page.goto("/");
+    const art = card(page, id("review")).locator("[data-media-missing]");
+    await expect(art).toHaveText("File missing");
+    await expect(card(page, id("review")).locator("img")).toHaveCount(0);
+
+    await page.goto(`/p/${id("review")}?view=grid`);
+    await expect(page.locator("[data-shot='1'] [data-media-missing]")).toHaveText("File missing");
+    await expect(page.locator("[data-shot='2'] img")).toBeVisible(); // the others still show
+  } finally {
+    fs.renameSync(aside, p.artwork);
+  }
+});

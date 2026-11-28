@@ -3,6 +3,7 @@
 // Time and lyric on the left, what happens on the right, a small frame when a plate exists.
 import { media, STATE_COLOR, STATE_LABEL, tc } from "@/lib/client";
 import { activeAsset, type Board } from "./types";
+import { MediaImage } from "@/components/ui/Media";
 
 export function StoryList({ board, selected, playing, onSelect, onOpen, solo = null, onPlay }: {
   board: Board; selected: string | null; playing: string | null;
@@ -59,7 +60,7 @@ export function StoryList({ board, selected, playing, onSelect, onOpen, solo = n
               </div>
             </div>
             {plate?.path && (
-              <img src={media(plate.path, plate.id)} alt="" loading="lazy"
+              <MediaImage src={media(plate.path, plate.id)} alt="" loading="lazy"
                 className="shrink-0 rounded object-cover"
                 style={{ width: wide ? 128 : 54, aspectRatio: wide ? "16 / 9" : "9 / 16" }} />
             )}

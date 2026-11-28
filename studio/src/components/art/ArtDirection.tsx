@@ -7,6 +7,7 @@ import { mb, media } from "@/lib/client";
 import { useToast } from "@/components/ui/Toast";
 import { affected, motifGrid, palette, statusOf, type Tone } from "@/lib/art";
 import type { ArtVersion, Bible, Board, Character } from "@/components/board/types";
+import { MediaImage } from "@/components/ui/Media";
 
 const TONE: Record<Tone, string> = { idle: "var(--idle)", warn: "var(--warn)", ok: "var(--ok)", info: "var(--info)" };
 const PURPOSES = ["face", "silhouette", "costume", "material", "detail", "turnaround", "other"] as const;
@@ -287,7 +288,7 @@ function CharacterCard({ board, c, design, reload }: {
           <figure key={r.id} data-ref={r.id} className="w-[88px]">
             <div className="relative h-[88px] overflow-hidden rounded border bg-s3"
               style={{ borderColor: r.is_primary ? "var(--accent)" : "var(--line)" }}>
-              <img src={media(r.path)} alt={`${c.name} ${r.purpose}`} loading="lazy" className="h-full w-full object-cover" />
+              <MediaImage src={media(r.path)} alt={`${c.name} ${r.purpose}`} loading="lazy" className="h-full w-full object-cover" />
               {r.is_primary && <span className="absolute left-1 top-1 rounded bg-black/70 px-1 text-[10px] text-accent">primary</span>}
             </div>
             <figcaption className="mt-0.5 flex items-center justify-between text-[11px] text-fg3">

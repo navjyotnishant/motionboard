@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { originOk, safeEqual, tokenOk } from "@/lib/token";
-import { parseRange, resolveMedia, within } from "@/lib/media";
+import { parseRange, resolveMedia, whyNot, within } from "@/lib/media";
 import { build, MbBridgeError } from "@/lib/mb";
 
 const ORIGINS = ["http://127.0.0.1:4317", "http://localhost:4317"];
@@ -60,6 +60,23 @@ describe("media paths", () => {
     expect(resolveMedia("p1/plate.png", [root])).toBeNull();
     expect(resolveMedia(path.join(root, "p1"), [root])).toBeNull();
     expect(resolveMedia(`${root}/p1/plate.png\0.txt`, [root])).toBeNull();
+  });
+  it("says missing only for a file that would be allowed but is gone; everything else stays forbidden", () => {
+    // a deleted plate, and a whole deleted project folder, under the projects root
+    expect(whyNot(path.join(root, "p1", "gone.png"), [root])).toBe("missing");
+    expect(whyNot(path.join(root, "deleted-project", "plates", "shot-01-v1.png"), [root])).toBe("missing");
+    // a project folder outside the projects root that was deleted, named by the database
+    const elsewhere = path.join(path.dirname(root), "elsewhere", "film");
+    expect(whyNot(path.join(elsewhere, "plates", "a.png"), [root, elsewhere])).toBe("missing");
+    // leaving the folders, by "..", by a symlinked folder, or not being a path at all
+    expect(whyNot(path.join(root, "p1", "..", "..", "nothing-here.txt"), [root])).toBe("forbidden");
+    fs.symlinkSync(path.dirname(root), path.join(root, "p1", "up"));
+    expect(whyNot(path.join(root, "p1", "up", "nothing-here.txt"), [root])).toBe("forbidden");
+    expect(whyNot("p1/gone.png", [root])).toBe("forbidden");
+    expect(whyNot(`${root}/p1/gone.png\0.txt`, [root])).toBe("forbidden");
+    // a file that exists is never "missing": resolveMedia refused it for where it really is
+    expect(whyNot(outside, [root])).toBe("forbidden");
+    expect(whyNot(path.join(root, "p1", "link.png"), [root])).toBe("forbidden");
   });
   it("does not treat a sibling with a shared prefix as inside", () => {
     expect(within("/a/projects-evil/x", ["/a/projects"])).toBe(false);

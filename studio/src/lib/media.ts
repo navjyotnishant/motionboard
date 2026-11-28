@@ -37,6 +37,34 @@ export function resolveMedia(requested: string, roots = allowedRoots()): string 
   return real;
 }
 
+/** A path that may not exist, with its nearest existing folder resolved for real (symlinks included). */
+function realish(p: string): string {
+  let cur = path.resolve(p);
+  const rest: string[] = [];
+  while (!fs.existsSync(cur)) {
+    const up = path.dirname(cur);
+    if (up === cur) break;
+    rest.unshift(path.basename(cur));
+    cur = up;
+  }
+  try { return path.join(fs.realpathSync(cur), ...rest); } catch { return path.resolve(p); }
+}
+
+/**
+ * Why a path was not served: "missing" when it points inside the projects root or a project's folder but no file is
+ * there (the folder was deleted or moved), "forbidden" for everything else. The nearest existing folder is resolved
+ * for real, so a ".." or a symlink that leaves those folders stays forbidden and says nothing about what exists.
+ */
+export function whyNot(requested: string, projectFolders = projectRoots()): "missing" | "forbidden" {
+  if (!requested || !path.isAbsolute(requested) || requested.includes("\0")) return "forbidden";
+  if (fs.existsSync(requested)) return "forbidden"; // it exists, so resolveMedia refused it for where it really is
+  return within(realish(requested), projectFolders.map(realish)) ? "missing" : "forbidden";
+}
+
+function projectRoots(): string[] {
+  return [PROJECTS_ROOT, ...(raw().prepare("SELECT folder FROM project").all() as { folder: string }[]).map((r) => r.folder)];
+}
+
 const TYPES: Record<string, string> = {
   ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp",
   ".mp4": "video/mp4", ".mov": "video/quicktime", ".wav": "audio/wav", ".mp3": "audio/mpeg", ".m4a": "audio/mp4",

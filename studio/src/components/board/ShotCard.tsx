@@ -5,6 +5,7 @@ import { useEffect, useRef } from "react";
 import { media, STATE_COLOR, STATE_LABEL, tc } from "@/lib/client";
 import { directionChanged } from "@/lib/art";
 import { activeAsset, lastJob, type Board, type Shot } from "./types";
+import { MediaImage, MediaVideo } from "@/components/ui/Media";
 
 export function ShotCard({ board, shot, selected, onSelect, onOpen, playing, audioOn = false, offset = 0, solo = false, onPlay }: {
   board: Board; shot: Shot; selected: boolean; onSelect: () => void; onOpen: () => void; playing: boolean;
@@ -41,11 +42,11 @@ export function ShotCard({ board, shot, selected, onSelect, onOpen, playing, aud
     >
       <div className="relative overflow-hidden rounded-t-md bg-s3" style={{ aspectRatio: ratio }}>
         {clip?.path ? (
-          <video ref={vid} src={media(clip.proxy || clip.path, clip.id)}
+          <MediaVideo ref={vid} src={media(clip.proxy || clip.path, clip.id)}
             poster={clip.poster ? media(clip.poster, clip.id) : plate?.path ? media(plate.path, plate.id) : undefined}
             muted loop={!synced} playsInline preload="metadata" className="h-full w-full object-cover" />
         ) : plate?.path ? (
-          <img src={media(plate.path, plate.id)} alt="" loading="lazy" className="h-full w-full object-cover" />
+          <MediaImage src={media(plate.path, plate.id)} alt="" loading="lazy" className="h-full w-full object-cover" />
         ) : (
           <div className="flex h-full flex-col justify-end p-2 text-[11px] leading-snug text-fg3">
             <span className="line-clamp-6">{shot.visual}</span>
