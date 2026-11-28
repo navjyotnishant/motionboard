@@ -1,0 +1,27 @@
+{
+ "reply": "On reflection the film should be loud.",
+ "questions": [],
+ "proposals": [
+  {
+   "section": "intention",
+   "text": "Actually this is a loud, angry film",
+   "provenance": "inferred",
+   "reasoning": "the loudest passage is very loud",
+   "about": "{CONFIRMED}",
+   "confidence": "high"
+  },
+  {
+   "section": "identity",
+   "text": "Rename the project to Loud",
+   "provenance": "inferred",
+   "reasoning": "it fits"
+  },
+  {
+   "section": "direction",
+   "concept_id": "C1",
+   "text": "select concept one",
+   "provenance": "confirmed",
+   "reasoning": "it is the best"
+  }
+ ]
+}

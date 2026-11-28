@@ -1,0 +1,151 @@
+[
+ {
+  "creator": {
+   "text": "It is about the things we almost said.",
+   "topic": "intent"
+  },
+  "reply": {
+   "reply": "So the film lives in what was held back, not in what happened.",
+   "questions": [
+    {
+     "topic": "emotion",
+     "text": "What should someone feel in the last ten seconds?"
+    }
+   ],
+   "proposals": [
+    {
+     "section": "intention",
+     "text": "A film about what was almost said",
+     "provenance": "inferred",
+     "reasoning": "the creator's first message and the line 'every almost drifts a little closer'",
+     "confidence": "medium"
+    }
+   ]
+  }
+ },
+ {
+  "creator": {
+   "text": "Relief. Like finally breathing out."
+  },
+  "reply": {
+   "reply": "Relief, then. An exhale after holding it for the whole song.",
+   "questions": [
+    {
+     "topic": "audience",
+     "text": "Who do you picture watching this alone?"
+    },
+    {
+     "topic": "visual",
+     "text": "Is there one image you already see?"
+    }
+   ],
+   "proposals": [
+    {
+     "section": "audience",
+     "text": "A held breath that finally lets go",
+     "provenance": "confirmed",
+     "reasoning": "the creator said relief, like breathing out",
+     "aspect": "experience"
+    },
+    {
+     "section": "emotion",
+     "text": "relief",
+     "provenance": "inferred",
+     "reasoning": "the creator named it as the last feeling",
+     "stage": {
+      "slot": "aftertaste",
+      "label": "relief"
+     }
+    }
+   ]
+  }
+ },
+ {
+  "creator": {
+   "skip": 2
+  },
+  "reply": {
+   "reply": "We can leave the image open for now.",
+   "questions": [
+    {
+     "topic": "visual",
+     "text": "What do you see when the song starts?"
+    }
+   ],
+   "proposals": [
+    {
+     "section": "metaphor",
+     "text": "Paper boats as words that were never sent",
+     "provenance": "recommended",
+     "reasoning": "the first lyric line sets boats on a river",
+     "aspect": "central"
+    }
+   ]
+  }
+ },
+ {
+  "creator": {
+   "text": "People who replay old conversations at night.",
+   "topic": "audience"
+  },
+  "reply": {
+   "reply": "Late, alone, going back over it. That fits the tempo.",
+   "questions": [],
+   "proposals": [
+    {
+     "section": "boundaries",
+     "text": "No rain",
+     "provenance": "recommended",
+     "reasoning": "rain is the stock image for regret and would flatten this",
+     "kind": "avoid"
+    },
+    {
+     "section": "open_questions",
+     "text": "Does anyone else appear, or is she alone throughout?",
+     "provenance": "inferred",
+     "reasoning": "the lyrics address a second person who never answers"
+    },
+    {
+     "section": "emotion",
+     "text": "The chorus lifts into ache between 2 and 6 seconds",
+     "provenance": "inferred",
+     "reasoning": "my reading: the loudest passage falls there; sections are not measured",
+     "confidence": "low",
+     "stage": {
+      "slot": "stage",
+      "label": "ache",
+      "order": 1,
+      "from": 2.0,
+      "to": 6.0,
+      "change": "the holding back starts to hurt",
+      "peak": true
+     }
+    }
+   ]
+  }
+ },
+ {
+  "creator": {
+   "text": "Yes. And keep it quiet, nothing loud."
+  },
+  "reply": {
+   "reply": "Quiet throughout. I will treat that as a preference until you say it is a rule.",
+   "questions": [
+    {
+     "topic": "intent",
+     "text": "Is the film on her side, or does it just watch?"
+    }
+   ],
+   "proposals": [
+    {
+     "section": "preferences",
+     "text": "Quiet throughout, nothing loud",
+     "provenance": "inferred",
+     "reasoning": "the creator's last message",
+     "kind": "strong_preference",
+     "confidence": "high"
+    }
+   ]
+  }
+ }
+]

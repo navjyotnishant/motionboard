@@ -1,0 +1,29 @@
+{
+ "start": "longing",
+ "stages": [
+  {
+   "label": "longing",
+   "from": 0,
+   "to": 3,
+   "change": "she waits"
+  },
+  {
+   "label": "ache",
+   "from": 3,
+   "to": 7,
+   "change": "waiting becomes hurting",
+   "peak": true
+  },
+  {
+   "label": "acceptance",
+   "from": 7,
+   "to": 10,
+   "change": "she lets the boat go"
+  }
+ ],
+ "resolution": {
+  "type": "resolved",
+  "text": "she lets go"
+ },
+ "aftertaste": "a quiet relief"
+}

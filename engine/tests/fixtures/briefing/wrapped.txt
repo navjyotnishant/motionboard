@@ -1,0 +1,5 @@
+Here you go:
+```json
+{"reply": "Noted.", "questions": [], "proposals": []}
+```
+Hope that helps.

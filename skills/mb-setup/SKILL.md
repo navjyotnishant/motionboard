@@ -5,11 +5,14 @@ description: Check that this Mac is ready for Motionboard and explain what is mi
 
 # Motionboard: Setup check
 
+Exempt from the consent step: this skill reads no project material and gives none to a model. It checks the machine.
+
+
 **Where `mb` runs.** On the creator's Mac, never in a cloud workspace.
 - Claude Code: the terminal.
 - Claude app (desktop or mobile, with the Mac linked): the Mac's shell tool (device bash or Desktop Commander). If `mb` is not on that shell's PATH, use `~/.local/bin/mb`. If no Mac tool is available, say the Mac must be linked through the Claude desktop app, and stop.
 - Long jobs (clips, finish) run detached (`mb worker --detach`); check them with `mb queue --json` instead of waiting on one call.
-- Images and videos it makes live on the Mac; stage or open them to show the creator.
+- Images and videos it makes live on the Mac. Open them there for the creator; never stage, attach or load one into the conversation.
 
 First check that the `mb` command exists (`command -v mb`).
 

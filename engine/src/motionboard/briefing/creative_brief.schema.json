@@ -1,0 +1,142 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "motionboard.creative-brief.v1",
+  "title": "Motionboard Creative Brief",
+  "description": "Body of one creative_brief version. Twelve sections. Every entry carries exactly one provenance. Only a creator command writes 'confirmed' or 'rejected'; ingested model output writes only 'inferred' or 'recommended' and never changes a confirmed or rejected entry (research R3, contracts/cli.md 'Two write paths'). 'identity', 'direction.concept_id' and 'direction.approach' are written by creator commands and the engine only. Approval needs a confirmed entry in intention and a confirmed audience entry with aspect 'experience' (research R4). In open_questions, provenance says who left the decision open: 'confirmed' when the creator skipped or left it open, 'recommended' when Motionboard flags a decision as unresolved.",
+  "type": "object",
+  "additionalProperties": false,
+  "$defs": {
+    "text": {"type": "string"},
+    "list": {"type": "array", "items": {"type": "string"}},
+    "provenance": {"enum": ["confirmed", "inferred", "recommended", "rejected"]},
+    "entry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "text", "provenance"],
+      "properties": {
+        "id": {"type": "string", "pattern": "^E[0-9A-Z]{2,16}$"},
+        "text": {"$ref": "#/$defs/text"},
+        "provenance": {"$ref": "#/$defs/provenance"},
+        "reasoning": {"$ref": "#/$defs/text"},
+        "confidence": {"enum": ["low", "medium", "high"]},
+        "turn": {"type": "integer"},
+        "kind": {"enum": ["non_negotiable", "avoid", "strong_preference", "creative_freedom", "constraint", "risk"]},
+        "aspect": {"enum": ["who", "experience", "platform", "discovery", "central", "opportunity"]},
+        "about": {"$ref": "#/$defs/text"},
+        "reject_reason": {"$ref": "#/$defs/text"},
+        "resolved": {"type": "boolean", "description": "open_questions only: the creator closed the question. Kept so the history shows it."},
+        "resolved_by": {"type": "string", "description": "open_questions only: id of the entry that answers it."},
+        "via": {"enum": ["chat", "studio"], "description": "Surface of the last creator-path write to this entry."},
+        "updated_at": {"$ref": "#/$defs/text"}
+      }
+    },
+    "entries": {"type": "array", "items": {"$ref": "#/$defs/entry"}},
+    "stage": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "label", "order", "provenance"],
+      "properties": {
+        "id": {"type": "string", "pattern": "^E[0-9A-Z]{2,16}$"},
+        "label": {"$ref": "#/$defs/text"},
+        "order": {"type": "integer"},
+        "from": {"type": "number"},
+        "to": {"type": "number"},
+        "change": {"$ref": "#/$defs/text"},
+        "peak": {"type": "boolean"},
+        "provenance": {"$ref": "#/$defs/provenance"},
+        "reasoning": {"$ref": "#/$defs/text"},
+        "confidence": {"enum": ["low", "medium", "high"]},
+        "turn": {"type": "integer"},
+        "updated_at": {"$ref": "#/$defs/text"}
+      }
+    },
+    "reference": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "kind"],
+      "properties": {
+        "id": {"$ref": "#/$defs/text"},
+        "kind": {"enum": ["image", "note", "link"]},
+        "path": {"$ref": "#/$defs/text"},
+        "text": {"$ref": "#/$defs/text"},
+        "note": {"$ref": "#/$defs/text"}
+      }
+    }
+  },
+  "properties": {
+    "identity": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "title": {"$ref": "#/$defs/text"},
+        "format": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "aspect": {"enum": ["9:16", "16:9"]},
+            "platform": {"$ref": "#/$defs/text"},
+            "target_duration": {"$ref": "#/$defs/text"}
+          }
+        },
+        "supplied": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "song": {"type": "boolean"},
+            "lyrics": {"type": "boolean"},
+            "idea": {"$ref": "#/$defs/text"}
+          }
+        },
+        "references": {"type": "array", "items": {"$ref": "#/$defs/reference"}},
+        "measured": {
+          "description": "Written by the engine only, from song_analysis (research R8). Measured and derived numbers only; never an interpretation, never a section name.",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "analysed_at": {"$ref": "#/$defs/text"},
+            "measured": {"type": "array", "items": {"type": "object"}},
+            "derived": {"type": "array", "items": {"type": "object"}},
+            "not_measured": {"$ref": "#/$defs/list"}
+          }
+        }
+      }
+    },
+    "intention": {"$ref": "#/$defs/entries"},
+    "audience": {"$ref": "#/$defs/entries"},
+    "emotion": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "start": {"$ref": "#/$defs/entry"},
+        "stages": {"type": "array", "items": {"$ref": "#/$defs/stage"}},
+        "resolution": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "type": {"enum": ["resolved", "unresolved", "open"]},
+            "entry": {"$ref": "#/$defs/entry"}
+          }
+        },
+        "aftertaste": {"$ref": "#/$defs/entry"}
+      }
+    },
+    "direction": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "concept_id": {"type": "string", "description": "Written only by mb concepts select (a creator command). Absent until the creator selects."},
+        "approach": {"enum": ["literal narrative", "metaphorical story", "performance", "mood piece", "experimental"]},
+        "selected_at": {"$ref": "#/$defs/text"},
+        "selected_via": {"enum": ["chat", "studio"]},
+        "entries": {"$ref": "#/$defs/entries"}
+      }
+    },
+    "metaphor": {"$ref": "#/$defs/entries"},
+    "characters": {"$ref": "#/$defs/entries"},
+    "boundaries": {"$ref": "#/$defs/entries"},
+    "preferences": {"$ref": "#/$defs/entries"},
+    "production": {"$ref": "#/$defs/entries"},
+    "open_questions": {"$ref": "#/$defs/entries"},
+    "rationale": {"$ref": "#/$defs/entries"}
+  }
+}

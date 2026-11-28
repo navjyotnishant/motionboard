@@ -42,6 +42,9 @@ def load_file(path: Path) -> dict:
         raise MbError("INVALID_INPUT", f"{path.name} cannot be read as JSON or YAML: {e}") from e
     if not isinstance(data, dict):
         raise MbError("INVALID_INPUT", "an art direction file is one object with sections like identity, world, color")
+    if str(data.get("kind", "")).startswith("motionboard.art-seed"):
+        raise MbError("INVALID_INPUT", "this is a Bible starter made from the creative brief, not a Bible",
+                      hint="the production designer writes the Bible from it and saves that with mb art draft")
     return data
 
 

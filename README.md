@@ -119,6 +119,12 @@ Gates keep you in charge: you approve the **storyboard**, the **plates** and the
 - **References:** a shot with two characters sends both characters' references; an image source that cannot take them all stops with a clear message instead of dropping some.
 - **Direction changes:** a revised Bible lists the shots whose plates and clips were made under the earlier direction. Nothing is regenerated until you choose.
 
+### Creative brief: what the film is for
+
+Before the world is designed, a film can have a **creative brief**: its intention, who it is for, the emotional journey, its boundaries and what is still open. You write it, or talk it through with your own Claude, which proposes and never decides: every entry says whether you confirmed it, it is Claude's reading, or a suggestion you have not answered. From the brief, Claude explores at least three distinct directions; you select one. The production designer's starter for the Bible is filled only from what you confirmed.
+
+Nothing from a project goes to a model until you allow it for that project, once, for the Studio, the command line and chat alike. Only text and numbers are sent, never audio, images or file paths, and every call runs with no tools. Guide: [docs/creative-brief.md](docs/creative-brief.md).
+
 ### Art direction: one film, one world
 
 A **mode** is the story pattern, a **look** is a reusable rendering style, and the **Art Direction Bible** is this film's own world. Two films can share the origami look; the Museum of Almosts (midnight galleries, brass and smoked glass, a ruby thread that never quite joins two paper figures) is not interchangeable with a paper harbour at noon.
@@ -267,6 +273,7 @@ Full rules: [.specify/memory/constitution.md](.specify/memory/constitution.md).
 |---|---|
 | [Install](docs/install.md) | Requirements, installer steps, models and licences, update and uninstall |
 | [First video](docs/first-video.md) | The whole production as `mb` commands, role by role |
+| [Creative brief](docs/creative-brief.md) | What the film is for, who it is for and what it must feel like; directions; one consent for AI assistance; how Claude is called |
 | [Art direction](docs/art-direction.md) | The Art Direction Bible, versions and approval, references, motion grammar, prompt composition, reviews |
 | [Plate adapters](docs/adapters.md) | Connect any image source: your files, a local model, an HTTP API, an MCP tool |
 | [Memory guard](docs/guard.md) | Presets, limits and what happens when a render is stopped |

@@ -15,13 +15,14 @@ from motionboard.db.events import Actor
 from motionboard.direction import store
 from motionboard.report import MbError
 
-STAGES = ("concept", "art_direction", "plate", "rough_cut")
-ROLES = ("director", "production_designer", "cinematographer", "editor", "emotion_editor", "creator")
+STAGES = ("concept", "art_direction", "plate", "rough_cut", "brief")
+ROLES = ("director", "production_designer", "cinematographer", "editor", "emotion_editor", "creator",
+         "creative_developer")
 VERDICTS = ("ready", "revise", "blocked")
 PARTS = ("observation", "audience_impact", "implication", "recommendation")
 # Which critiques an approval should mention: the stage being approved and the reviews that feed it.
 FOR_GATE = {"storyboard": ("concept",), "plates": ("plate",), "clips": ("plate", "rough_cut"),
-            "final": ("rough_cut",), "art_direction": ("art_direction",)}
+            "final": ("rough_cut",), "art_direction": ("art_direction",), "brief": ("brief",)}
 
 
 def _load(path: Path) -> dict:

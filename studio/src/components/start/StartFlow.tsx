@@ -1,6 +1,7 @@
 "use client";
-// Start a board: song, lyrics, idea and aspect; then either a template (mode plus look) or a brainstorm of
-// three concepts with Claude. Either way ends with `mb draft` and opens the board.
+// Start a project: title and song first, the rest under "More". Then three ways on: a Creative Brief (first,
+// and optional), a Template (mode plus look), or Quick Start (three concepts with Claude). Template and Quick
+// Start end with `mb draft` and open the board, as they always did, and create no brief.
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { getJson, mb } from "@/lib/client";
@@ -39,6 +40,15 @@ export function StartFlow() {
     if (r.ok) router.push(`/p/${project}`);
   }
 
+  async function startBrief() {
+    if (!project) return;
+    setBusy("brief");
+    const r = await mb("brief_start", { project });
+    setBusy(null);
+    if (!r.ok) { toast(r); return; }
+    router.push(`/p/${project}/brief`);
+  }
+
   if (step === "song") {
     return (
       <form onSubmit={create} className="mx-auto max-w-[640px] space-y-4">
@@ -54,17 +64,22 @@ export function StartFlow() {
             {path ? "Choose a file instead" : "Give a path on this Mac instead"}
           </button>
         </div>
-        <label className="block"><span className="mb-1 block text-[12px] text-fg3">Lyrics (optional, improves line timing)</span>
-          <textarea name="lyrics" rows={6} /></label>
-        <label className="block"><span className="mb-1 block text-[12px] text-fg3">Idea (optional)</span>
-          <textarea name="idea" rows={2} placeholder="Two strangers fold paper boats on a night river" /></label>
-        <div className="flex gap-4">
-          <label className="block flex-1"><span className="mb-1 block text-[12px] text-fg3">Aspect</span>
-            <select name="aspect" defaultValue="9:16"><option value="9:16">9:16 vertical</option><option value="16:9">16:9 wide</option></select></label>
-          <label className="block flex-1"><span className="mb-1 block text-[12px] text-fg3">People</span>
-            <select name="look" defaultValue="stylized"><option value="stylized">Stylized</option>
-              <option value="realistic">Realistic (flagged as synthetic)</option></select></label>
-        </div>
+        <details data-more className="rounded border border-line p-3">
+          <summary className="cursor-pointer text-[13px] text-fg2">More: lyrics, idea, aspect, people</summary>
+          <div className="mt-3 space-y-4">
+            <label className="block"><span className="mb-1 block text-[12px] text-fg3">Lyrics (optional, improves line timing)</span>
+              <textarea name="lyrics" rows={6} /></label>
+            <label className="block"><span className="mb-1 block text-[12px] text-fg3">Idea (optional)</span>
+              <textarea name="idea" rows={2} placeholder="Two strangers fold paper boats on a night river" /></label>
+            <div className="flex gap-4">
+              <label className="block flex-1"><span className="mb-1 block text-[12px] text-fg3">Aspect</span>
+                <select name="aspect" defaultValue="9:16"><option value="9:16">9:16 vertical</option><option value="16:9">16:9 wide</option></select></label>
+              <label className="block flex-1"><span className="mb-1 block text-[12px] text-fg3">People</span>
+                <select name="look" defaultValue="stylized"><option value="stylized">Stylized</option>
+                  <option value="realistic">Realistic (flagged as synthetic)</option></select></label>
+            </div>
+          </div>
+        </details>
         {error && <div className="text-bad">{error}</div>}
         <button disabled={!!busy} className="rounded bg-accent px-4 py-2 font-medium text-accent-ink">
           {busy ? "Creating and analysing the song…" : "Create and analyse"}
@@ -77,15 +92,26 @@ export function StartFlow() {
     <div className="mx-auto max-w-[1100px] space-y-8">
       <div>
         <h1 className="text-[20px] font-medium">How do you want to start?</h1>
-        <p className="text-fg2">Pick a template, or brainstorm three concepts with Claude.</p>
+        <p className="text-fg2">Develop the idea in a creative brief first, or go straight to a board with a template or Quick Start.</p>
       </div>
-      <section>
+      <section data-start="brief" className="rounded-md border border-line bg-s1 p-4">
+        <h2 className="text-[15px] font-medium">Creative Brief</h2>
+        <p className="mt-1 text-[13px] text-fg2">
+          Work out what the film is for, who it is for and what it must feel like, then explore directions. You can
+          write it yourself or talk it through with Claude. It is optional: the two ways below skip it.
+        </p>
+        <button disabled={!!busy} onClick={startBrief} className="mt-3 rounded bg-accent px-4 py-1.5 font-medium text-accent-ink">
+          {busy === "brief" ? "Opening…" : "Start with a creative brief"}
+        </button>
+      </section>
+      <section data-start="template">
         <h2 className="mb-3 text-[15px] font-medium">Template</h2>
         {modes ? <TemplatePicker modes={modes.modes} looks={modes.looks} busy={busy === "draft"}
           onPick={(m, l) => draft(m, l)} /> : <div className="text-fg3">Loading modes…</div>}
       </section>
-      <section>
-        <h2 className="mb-3 text-[15px] font-medium">Brainstorm</h2>
+      <section data-start="quick">
+        <h2 className="mb-1 text-[15px] font-medium">Quick Start</h2>
+        <p className="mb-3 text-[13px] text-fg2">Three concepts with shot lists from Claude. Pick one to draft the board.</p>
         {project && <BrainstormForm project={project} looks={modes?.looks ?? []} busy={busy === "draft"}
           onPick={(c: Concept) => draft(c.mode, c.look, c.shots_file, c.id || undefined)} />}
       </section>

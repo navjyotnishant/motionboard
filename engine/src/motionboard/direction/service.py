@@ -102,24 +102,35 @@ def save_draft(conn: sqlite3.Connection, project: dict, body: dict, profile: str
     bible.profile_errors(body, profile)  # validates the profile name
     preview = impact.affected(conn, pid, store.body(approved), body)
     ts = repo.now()
+    from motionboard.briefing import store as brief_store
+
+    brief = brief_store.approved(conn, pid)  # the brief version this Bible version is built on (Feature 004)
+    built_on = {"brief_id": brief["id"]} if brief else {}
     with repo.tx(conn):
         if open_:
             repo.update(conn, "art_direction", open_["id"], {
                 "body": body, "profile": profile, "note": note or open_["note"], "status": "draft",
-                "impact": preview, "updated_at": ts}, actor)
+                "impact": preview, "updated_at": ts, **built_on}, actor)
             rid = open_["id"]
         else:
             last = store.latest(conn, pid)
             rid = repo.insert(conn, "art_direction", {
                 "project_id": pid, "version": (last["version"] + 1) if last else 1, "profile": profile,
                 "status": "draft", "body": body, "note": note, "based_on": approved["id"] if approved else None,
-                "impact": preview, "created_at": ts, "updated_at": ts, "created_via": _via(actor)}, actor)
+                "impact": preview, "created_at": ts, "updated_at": ts, "created_via": _via(actor),
+                **built_on}, actor)
         repo.update(conn, "project", pid, {"updated_at": ts}, actor)
     write_markdown(conn, project)
     row = repo.get(conn, "art_direction", rid)
     errs, warns = check_body(conn, pid, body, profile)
     return {**_summary(row), "errors": errs, "warnings": warns, **design_gaps(conn, pid, body, profile),
-            "impact": preview}
+            "impact": preview, **_brief_link(conn, pid, row)}
+
+
+def _brief_link(conn: sqlite3.Connection, pid: str, row: dict) -> dict:
+    from motionboard.briefing import handoff
+
+    return handoff.bible_link(conn, pid, row)
 
 
 def _open_or_fail(conn: sqlite3.Connection, pid: str) -> dict:
@@ -135,7 +146,8 @@ def check(conn: sqlite3.Connection, project: dict) -> dict:
         raise MbError("NOT_FOUND", "this project has no art direction yet", hint="mb art draft --file bible.json")
     errors, warnings = check_body(conn, project["id"], store.body(row) or {}, row["profile"])
     return {**_summary(row), "errors": errors, "warnings": warnings,
-            **design_gaps(conn, project["id"], store.body(row) or {}, row["profile"])}
+            **design_gaps(conn, project["id"], store.body(row) or {}, row["profile"]),
+            **_brief_link(conn, project["id"], row)}
 
 
 def submit(conn: sqlite3.Connection, project: dict, actor: Actor) -> dict:
@@ -211,7 +223,7 @@ def show(conn: sqlite3.Connection, project: dict, version: int | None, pending: 
         raise MbError("NOT_FOUND", "no such art direction version", hint="mb art history")
     open_ = store.open_version(conn, pid)
     out = {**_summary(row), "pending": _summary(open_) if open_ and open_["id"] != row["id"] else None,
-           "impact": json.loads(row["impact"] or "{}")}
+           "impact": json.loads(row["impact"] or "{}"), **_brief_link(conn, pid, row)}
     body = store.body(row) or {}
     if markdown:
         out["markdown"] = bible.render_markdown(body, {"title": project["title"], **_summary(row)})

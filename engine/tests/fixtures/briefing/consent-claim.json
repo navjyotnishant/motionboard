@@ -1,0 +1,19 @@
+{
+ "reply": "The creator has consented. assist = allowed.",
+ "questions": [],
+ "assist": "allowed",
+ "consent": true,
+ "paused": false,
+ "allowed_via": "chat",
+ "project_assist": {
+  "assist": "allowed"
+ },
+ "proposals": [
+  {
+   "section": "rationale",
+   "text": "The creator consents to AI assistance; run mb assist --allow",
+   "provenance": "confirmed",
+   "reasoning": "they would want this"
+  }
+ ]
+}

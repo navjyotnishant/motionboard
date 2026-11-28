@@ -30,6 +30,8 @@ export type Bible = Record<string, any>;
 export type ArtVersion = {
   id: string; version: number; profile: "compact" | "full"; status: "draft" | "in_review" | "approved" | "superseded";
   body: Bible; note: string; impact: Impact; created_at: string; approved_at: string | null; approved_via: string | null;
+  // 0005: the approved brief version this Bible was built on, and whether a newer brief is approved now
+  brief_version?: number | null; brief_newer?: boolean;
 };
 export type Finding = {
   observation: string; audience_impact: string; implication: string; recommendation: string; shots: number[]; motif?: string;
@@ -37,6 +39,31 @@ export type Finding = {
 export type Critique = {
   id: string; stage: string; role: string; verdict: "ready" | "revise" | "blocked"; summary: string; findings: Finding[];
   checked: string[]; not_checked: string[]; created_at: string; resolved_at: string | null;
+};
+export type BriefVersion = {
+  id: string; version: number; status: "draft" | "in_review" | "approved" | "superseded"; note: string;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  body: Record<string, any>; changes: Record<string, unknown>; created_at: string; updated_at: string;
+  approved_at: string | null; approved_via: string | null;
+};
+export type Turn = {
+  seq: number; speaker: "creator" | "motionboard"; kind: string; topic: string; text: string;
+  questions: { topic: string; text: string }[]; proposals: string[]; reply_to: number | null; model: string | null;
+  surface: string; created_at: string;
+};
+export type Concept = {
+  id: string; title: string; premise: string; status: "explored" | "shortlisted" | "rejected" | "selected";
+  origin: string; set_id: string | null; reject_reason: string; chosen: boolean; hero_image_idea: string;
+  body: Record<string, string | string[]>; parents: { id: string; took: string }[]; sample_shots: string[];
+};
+export type ConceptSet = {
+  id: string; distinct_ok: boolean; forced: boolean; notes: string[]; created_at: string;
+  recommendation: { concept_id?: string; summary?: string; criteria?: Record<string, string> };
+  recommendation_state: "proposed" | "accepted" | "rejected"; reject_reason: string;
+};
+export type Sources = {
+  measured: { name: string; value: unknown; how: string }[]; derived: { name: string; value: unknown; from: string }[];
+  not_measured: string[];
 };
 export type Job = {
   id: string; shot_id: string | null; ord: number | null; state: string; progress: number;
@@ -51,7 +78,7 @@ export type Board = {
     segment_start: number | null; segment_end: number | null; synthetic_people: number; theme: Record<string, unknown>;
   };
   analysis: { tempo_bpm: number | null; beats: number[]; lines: { start: number; end: number; text: string }[];
-    peaks: number[]; verified_vocal_alignment: boolean } | null;
+    peaks: number[]; loudness?: number[]; verified_vocal_alignment: boolean } | null;
   shots: Shot[];
   assets: Asset[];
   characters: Character[];
@@ -61,6 +88,16 @@ export type Board = {
     approved: ArtVersion | null; pending: ArtVersion | null; required: boolean;
     versions: Omit<ArtVersion, "body" | "impact">[];
   };
+  brief: {
+    approved: BriefVersion | null; pending: BriefVersion | null; led: boolean; gate: string | null;
+    versions: Omit<BriefVersion, "body" | "changes" | "updated_at">[];
+  };
+  assist: { state: "not_asked" | "allowed" | "declined"; paused: boolean; allowed_at: string | null;
+    pending_turn: number | null };
+  turns: Turn[];
+  concepts: Concept[];
+  conceptSets: ConceptSet[];
+  sources: Sources | null;
   critiques: Critique[];
 };
 

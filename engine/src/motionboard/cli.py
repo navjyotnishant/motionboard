@@ -130,6 +130,8 @@ def fit(
 
 # Stage commands register themselves on `app`.
 from motionboard import (  # noqa: E402,F401
+    cmd_assist,
+    cmd_brief,
     cmd_characters,
     cmd_clips,
     cmd_direction,

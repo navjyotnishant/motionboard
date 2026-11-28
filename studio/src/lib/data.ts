@@ -10,6 +10,10 @@ const sibling = (p: string | null, ext: string) => {
   return fs.existsSync(q) ? q : null;
 };
 
+/** At most `n` evenly spaced samples of a measured curve. Values are not changed. */
+const thin = (v: number[], n: number) =>
+  v.length <= n ? v : Array.from({ length: n }, (_, i) => v[Math.floor((i * (v.length - 1)) / (n - 1))]);
+
 export type ShotRow = {
   id: string; ord: number; start: number; end: number; frames: number; lyric: string; visual: string;
   action: string; camera: string; has_figure: number; lip_sync: number; plate_prompt: string; motion_prompt: string;
@@ -58,9 +62,38 @@ export function board(projectId: string) {
      ORDER BY r.is_primary DESC, r.ord, r.created_at`,
   ).all(pid) as { id: string; character_id: string; path: string; purpose: string; description: string;
     is_primary: number; ord: number }[];
-  const versions = db.prepare("SELECT * FROM art_direction WHERE project_id = ? ORDER BY version").all(pid) as
-    { id: string; version: number; profile: string; status: string; body: string; note: string; impact: string;
-      created_at: string; approved_at: string | null; approved_via: string | null }[];
+  const versions = db.prepare("SELECT * FROM art_direction WHERE project_id = ? ORDER BY version").all(pid) as ArtRow[];
+  const briefs = db.prepare("SELECT * FROM creative_brief WHERE project_id = ? ORDER BY version").all(pid) as BriefRow[];
+  const assist = db.prepare("SELECT * FROM project_assist WHERE project_id = ?").get(pid) as
+    { assist: string; paused: number; allowed_at: string | null } | undefined;
+  const turns = (db.prepare("SELECT * FROM brief_turn WHERE project_id = ? ORDER BY seq").all(pid) as
+    Record<string, string | number | null>[]).map((t) => ({
+    seq: t.seq as number, speaker: t.speaker as string, kind: t.kind as string, topic: t.topic as string,
+    text: t.text as string, reply_to: t.reply_to as number | null, model: t.model as string | null,
+    surface: t.surface as string, created_at: t.created_at as string,
+    questions: parseJson<{ topic: string; text: string }[]>(t.questions as string, []),
+    proposals: parseJson<string[]>(t.proposals as string, []),
+  }));
+  const answered = new Set(turns.map((t) => t.reply_to).filter((x) => x !== null));
+  const lastCreator = [...turns].reverse().find((t) => t.speaker === "creator");
+  const concepts = (db.prepare("SELECT * FROM concept WHERE project_id = ? ORDER BY rowid").all(pid) as
+    Record<string, string | number | null>[]).map((c) => ({
+    id: c.id as string, title: c.title as string, premise: c.premise as string, status: c.status as string,
+    origin: c.origin as string, set_id: c.set_id as string | null, reject_reason: c.reject_reason as string,
+    chosen: !!c.chosen, hero_image_idea: c.hero_image_idea as string,
+    body: parseJson<Record<string, unknown>>(c.body as string, {}),
+    parents: parseJson<{ id: string; took: string }[]>(c.parents as string, []),
+    sample_shots: parseJson<string[]>(c.sample_shots as string, []),
+  }));
+  const conceptSets = (db.prepare("SELECT * FROM concept_set WHERE project_id = ? ORDER BY created_at, rowid").all(pid) as
+    Record<string, string | number | null>[]).map((s) => ({
+    id: s.id as string, distinct_ok: !!s.distinct_ok, forced: !!s.forced, created_at: s.created_at as string,
+    notes: parseJson<string[]>(s.notes as string, []), recommendation_state: s.recommendation_state as string,
+    reject_reason: s.reject_reason as string,
+    recommendation: parseJson<{ concept_id?: string; summary?: string; criteria?: Record<string, string> }>(
+      s.recommendation as string, {}),
+  }));
+  const brief = briefOf(briefs);
   const critiques = db.prepare("SELECT * FROM critique WHERE project_id = ? ORDER BY created_at DESC").all(pid) as
     { id: string; stage: string; role: string; verdict: string; summary: string; findings: string; checked: string;
       not_checked: string; created_at: string; resolved_at: string | null }[];
@@ -86,6 +119,7 @@ export function board(projectId: string) {
       beats: parseJson<number[]>(analysis.beats as string, []),
       lines: parseJson<{ start: number; end: number; text: string }[]>(analysis.lines as string, []),
       peaks: parseJson<number[]>(analysis.waveform_peaks as string, []),
+      loudness: thin(parseJson<number[]>(analysis.loudness as string, []), 240),
       verified_vocal_alignment: !!analysis.verified_vocal_alignment,
     } : null,
     shots: shots.map((s) => ({
@@ -108,7 +142,16 @@ export function board(projectId: string) {
     })),
     approvals,
     jobs,
-    artDirection: artDirectionOf(versions),
+    artDirection: artDirectionOf(versions, briefs),
+    brief,
+    // The one consent state of the project: the Studio, the command line and the chat skills all read this row.
+    assist: { state: assist?.assist ?? "not_asked", paused: !!assist?.paused, allowed_at: assist?.allowed_at ?? null,
+      pending_turn: lastCreator && !answered.has(lastCreator.seq) ? lastCreator.seq : null },
+    turns,
+    concepts,
+    conceptSets,
+    // Measured facts as the engine last wrote them into the brief. Never an interpretation.
+    sources: ((brief.pending ?? brief.approved)?.body?.identity as { measured?: unknown } | undefined)?.measured ?? null,
     critiques: critiques.map((c) => ({
       ...c, findings: parseJson(c.findings, []), checked: parseJson(c.checked, []), not_checked: parseJson(c.not_checked, []),
     })),
@@ -117,9 +160,34 @@ export function board(projectId: string) {
 
 // Versions as the Art view reads them. `required`: the latest version is a full Bible, so plates wait for approval
 // (the engine enforces it; this only explains the disabled button).
-function artDirectionOf(rows: { id: string; version: number; profile: string; status: string; body: string; note: string;
-  impact: string; created_at: string; approved_at: string | null; approved_via: string | null }[]) {
-  const full = rows.map((r) => ({ ...r, body: parseJson<Record<string, unknown>>(r.body, {}), impact: parseJson(r.impact, {}) }));
+type ArtRow = { id: string; version: number; profile: string; status: string; body: string; note: string;
+  impact: string; created_at: string; approved_at: string | null; approved_via: string | null; brief_id: string | null };
+type BriefRow = { id: string; version: number; status: string; body: string; note: string; changes: string;
+  created_at: string; updated_at: string; approved_at: string | null; approved_via: string | null };
+
+// Brief versions as the workspace reads them. `gate`: a project with a brief and no approved version cannot draft
+// its storyboard (the engine enforces it; this only explains it).
+function briefOf(rows: BriefRow[]) {
+  const full = rows.map((r) => ({ ...r, body: parseJson<Record<string, any>>(r.body, {}), // eslint-disable-line @typescript-eslint/no-explicit-any
+    changes: parseJson<Record<string, unknown>>(r.changes, {}) }));
+  const approved = full.find((r) => r.status === "approved") || null;
+  const pending = full.find((r) => r.status === "draft" || r.status === "in_review") || null;
+  return {
+    approved, pending, led: rows.length > 0,
+    gate: rows.length > 0 && !approved ? "waits for the creative brief" : null,
+    versions: full.map(({ id, version, status, note, created_at, approved_at, approved_via }) =>
+      ({ id, version, status, note, created_at, approved_at, approved_via })),
+  };
+}
+
+function artDirectionOf(rows: ArtRow[], briefs: BriefRow[]) {
+  const approvedBrief = briefs.find((b) => b.status === "approved");
+  const full = rows.map((r) => {
+    const builtOn = briefs.find((b) => b.id === r.brief_id);
+    return { ...r, body: parseJson<Record<string, unknown>>(r.body, {}), impact: parseJson(r.impact, {}),
+      brief_version: builtOn?.version ?? null,
+      brief_newer: !!approvedBrief && (!builtOn || approvedBrief.version > builtOn.version) };
+  });
   const approved = full.find((r) => r.status === "approved") || null;
   const pending = full.find((r) => r.status === "draft" || r.status === "in_review") || null;
   const latest = full[full.length - 1];

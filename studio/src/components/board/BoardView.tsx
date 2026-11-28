@@ -2,6 +2,7 @@
 // The board: gate bar on top, shot cards in order, the selected shot's panel on the right, film strip and
 // waveform below, render queue in a drawer. Chat edits arrive through the event stream and redraw in place.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import { getJson, mb, patchShot, useEvents } from "@/lib/client";
 import { media } from "@/lib/client";
 import { useShortcuts } from "@/lib/shortcuts";
@@ -137,6 +138,7 @@ export function BoardView({ id }: { id: string }) {
         </span>
         <button className="rounded px-2 py-1 text-[12px] text-fg2 hover:bg-s3" onClick={() => setAnimatic(true)}>Animatic <kbd className="opacity-50">V</kbd></button>
         <button className="rounded px-2 py-1 text-[12px] text-fg2 hover:bg-s3" onClick={() => setQueueOpen((o) => !o)}>Queue <kbd className="opacity-50">Q</kbd></button>
+        {board.brief?.led && <Link data-brief-link href={`/p/${board.project.id}/brief`} className="rounded px-2 py-1 text-[12px] text-fg2 hover:bg-s3">Brief</Link>}
         <ExportMenu board={board} />
         <button className="rounded px-2 py-1 text-[12px] text-fg3 hover:bg-s3" onClick={() => setHelp(true)}>?</button>
       </TopBar>
