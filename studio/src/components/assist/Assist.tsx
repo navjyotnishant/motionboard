@@ -119,7 +119,7 @@ export function AssistBar({ project, kind, info, onChange }: {
           <span className="h-2 w-2 rounded-full" style={{ background: info.assist.paused ? "var(--warn)" : "var(--ok)" }} />
           {info.assist.paused ? "Claude is paused for this project" : "Claude is allowed for this project"}
         </span>
-        <span className="text-fg3">Sent: text and numbers only. Never audio, images, media or file paths.</span>
+        <span className="text-fg3">Sent: text and numbers only. Never audio, images or media; recognisable local paths are removed.</span>
         <span className="ml-auto flex flex-wrap gap-2">
           <button className={quiet} onClick={() => setOpen(!open)}>{open ? "Hide what is sent" : "What is sent"}</button>
           <button className={quiet} onClick={showPrompt}>Show the complete prompt</button>

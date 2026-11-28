@@ -38,6 +38,13 @@ HOME = str(Path.home())
     ("http://[::1]:3000/x and http://studio.local/board", "studio.local"),
     ("open localhost:4317/p/x?session=t", "session=t"),
     ("or 127.0.0.1:4399/api/media", "127.0.0.1"),
+    ("the board is at studio.local/board", "studio.local"),
+    ("Board: studio.local/board.", "studio.local"),
+    ("the Studio runs on my-mac.local:4317/p/01ABC?session=t", "my-mac.local"),
+    ("files on nas.studio.local/share/stems", "nas.studio"),
+    ("just ping macbook-pro.local", "macbook-pro.local"),
+    ("STUDIO.LOCAL/board", "STUDIO.LOCAL"),
+    ("or [::1]:3000/x", "[::1]"),
     ("just /tmp", "/tmp"),
     ("under /Volumes", "/Volumes"),
 ])
@@ -70,6 +77,10 @@ def test_the_exact_project_paths_are_still_removed_and_a_link_carrying_one_goes_
     "track 3 of 12, side A",
     "",
     "Ünïcödé lyric, no path at all; ¿qué?",
+    "a local band at the local bar, locally loved",
+    "the .local file name stays a word",
+    "studio.local.example.com/board is a remote host",
+    "https://local.example.com/x and localization",
 ])
 def test_ordinary_text_and_remote_links_are_kept(text):
     assert scrub(text, PROJECT) == text

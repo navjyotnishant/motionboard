@@ -39,7 +39,9 @@ _MANIFEST = (
     ("Approved Bible as text, storyboard text fields", ("context",), "picture roles"),
     ("Song audio, any audio file", (), "never"),
     ("Reference images, plates, clips, any media file", (), "never"),
-    ("File paths, the project folder, keys or tokens", (), "never"),
+    ("Keys or tokens, local file paths and the project folder (paths are removed from your text wherever they can be "
+     "recognised; a bare file name or a relative folder with no file name cannot always be told from ordinary words "
+     "and is sent as written)", (), "never"),
 )
 
 
@@ -115,6 +117,9 @@ def require(conn: sqlite3.Connection, project: dict, kind: str) -> dict:
 #   5. "~/..." and "~name/...", "./..." and "../...", Windows drive and network paths;
 #   6. relative paths that end in a file name ("plates/shot-01.png", "audio/segment.wav").
 # A lone slash between words ("and/or", "24/7", "AC/DC", "I fall / you rise") is not a path and stays.
+# The boundary: a path is removed when it can be recognised as one. A bare file name ("take1.wav") and a relative
+# path with no file name ("plates/inbox") read the same as ordinary words, so they are left as written; the consent
+# manifest and docs/creative-brief.md say so.
 
 _ROOTS = ("Users", "Volumes", "tmp", "private", "var", "home", "opt", "etc", "mnt", "media", "Applications",
           "Library", "System", "usr", "srv", "root", "dev", "net", "Network", "cores")
@@ -129,8 +134,9 @@ _TLDS = ("com|org|net|io|co|ai|app|dev|me|tv|fm|be|ly|gl|so|to|uk|us|ca|au|de|fr
          "studio|xyz|info|edu|gov|link|site|page|video|band|audio")
 _WEB = re.compile(rf"(?<![\w@/.~-])(?:www\.[\w-]+(?:\.[\w-]+)+|[\w-]+(?:\.[\w-]+)*\.(?:{_TLDS}))(?::\d+)?/"
                   r"[^\s\"'<>`\x00]*", re.I)  # a link written without http(s)://
-_LOCAL_WEB = re.compile(r"(?<![\w@/.~-])(?:localhost|127(?:\.\d+){3}|0\.0\.0\.0)(?::\d+)?(?:[/?#][^\s\"'<>`\x00]*)?",
-                        re.I)  # this machine written without http://
+_LOCAL_WEB = re.compile(r"(?<![\w@/.~-])(?:localhost|127(?:\.\d+){3}|0\.0\.0\.0|\[::1\]|"
+                        r"[\w-]+(?:\.[\w-]+)*\.local(?![\w-]|\.[\w-]))"
+                        r"(?::\d+)?(?:[/?#][^\s\"'<>`\x00]*)?", re.I)  # this machine or the local network, without http://
 _FILE_URI = re.compile(r"\bfile:(?://)?[^\s\"'<>`\x00]*", re.I)
 _LOCAL_HOST = re.compile(r"^(?:[a-z][a-z0-9+.-]*://)?(?:[^/@\s]*@)?(?:localhost|127(?:\.\d+){3}|0\.0\.0\.0|\[::1\]|"
                          r"[^/:\s]+\.local)(?::\d+)?(?:[/?#]|$)", re.I)

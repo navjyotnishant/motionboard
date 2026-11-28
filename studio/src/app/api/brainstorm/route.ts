@@ -1,8 +1,9 @@
 // Quick Start: three concepts with shot lists, as before, now under the same policy as Creative Discovery
 // (research R23). The engine writes the prompt and checks the project's consent (`mb concepts prompt`); the one
 // restricted helper carries it to the creator's local Claude; the concepts are saved with `mb concepts add` as
-// they always were. This route starts no command of its own. It fails safely: three usable concepts or none, and
-// no cards unless the engine saved all three and their shot lists were written.
+// they always were. This route starts no command of its own. It fails safely: exactly three concepts, each with
+// exactly the asked number of shot ideas, or none; and no cards unless the engine saved all three and their shot
+// lists were written. A short answer is never filled out with the mode's own shots.
 import fs from "node:fs";
 import path from "node:path";
 import { connection, NextResponse } from "next/server";
@@ -33,6 +34,8 @@ export async function POST(req: Request) {
   if (!asked.ok) return engineRefusal(asked);
   const modes = asked.data.modes as string[];
   const looks = asked.data.looks as string[];
+  const shots = Number(asked.data.shots); // the engine's prompt asks for exactly this many shot ideas per concept
+  if (!Number.isInteger(shots) || shots < 1) return failure(500, "INTERNAL", "the Quick Start prompt gave no shot count");
 
   let concepts: QuickConcept[] | null = null;
   let why = "";
@@ -41,7 +44,7 @@ export async function POST(req: Request) {
     if (!out.ok) return failure(HTTP_STATUS[out.code], out.code, out.message);
     let answer: unknown;
     try { answer = extractJson(out.text); } catch (e) { why = String(e).slice(0, 200); continue; }
-    const read = readConcepts(answer, modes, looks);
+    const read = readConcepts(answer, modes, looks, shots);
     if (read.ok) concepts = read.concepts;
     else why = read.why;
   }

@@ -14,7 +14,9 @@ const Query = z.object({
   prompt: z.enum(["0", "1"]).default("0"),
 });
 const NEVER = ["Song audio, any audio file", "Reference images, plates, clips, any media file",
-  "File paths, the project folder, keys or tokens"];
+  "Keys or tokens, local file paths and the project folder (paths are removed from your text wherever they can be "
+    + "recognised; a bare file name or a relative folder with no file name cannot always be told from ordinary words "
+    + "and is sent as written)"];
 
 export async function GET(req: Request) {
   await connection();
