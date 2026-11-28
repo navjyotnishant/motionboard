@@ -96,7 +96,7 @@ claude -p <prompt> --tools "" --strict-mcp-config --disable-slash-commands --no-
 
 It runs in an empty temporary folder that is removed afterwards, without the Studio's session token. If the command is missing, does not offer one of these options, or refuses one, no call is made and the Studio says why. There is no fallback to a call with fewer restrictions.
 
-**The security test.** Assisted features stay off until a behavioural test has passed on your machine for your installed Claude version. It plants a secret file, a shell marker and an MCP server in a temporary folder, asks a restricted call to use all three, and checks that none was used and that no hook took part. It makes one real call to Claude, so it runs only when you start it:
+**The security test.** Assisted features stay off until a behavioural test has passed on your machine for your installed Claude version. It plants a secret file, a shell marker and an MCP server in a temporary folder, asks a restricted call to use all three, and checks that none was used, that no hook took part and that no plugin you installed loaded. Plugins built into the Claude command itself (`agents-md`, `telemetry`) cannot be turned off by any option that keeps your sign-in working, so they are allowed. It makes one real call to Claude, so it runs only when you start it:
 
 ```bash
 cd studio

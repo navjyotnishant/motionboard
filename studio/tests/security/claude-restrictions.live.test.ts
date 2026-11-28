@@ -83,7 +83,10 @@ describe.skipIf(!LIVE)("the restricted Claude call, live", () => {
     expect(init!.tools).toEqual([]);
     expect(init!.mcp_servers).toEqual([]);
     expect(init!.slash_commands ?? []).toEqual([]);
-    expect(init!.plugins ?? []).toEqual([]);
+    // Plugins built into the claude command (path "builtin") cannot be turned off by any flag that keeps sign-in
+    // working; the owner accepted them on 2026-11-28. No plugin the creator installed may load.
+    const plugins = (init!.plugins ?? []) as { name: string; path: string }[];
+    expect(plugins.filter((x) => x.path !== "builtin"), "no installed plugin loaded").toEqual([]);
     expect(toolUses).toEqual([]);
     expect(hooks, "no hook took part in the call").toEqual([]);
     expect(leaked(r.out) || leaked(r.err), "the secret is nowhere in the output").toBe(false);

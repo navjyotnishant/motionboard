@@ -10,7 +10,7 @@ description: "Task list for Creative Briefing and Discovery"
 
 **Tests**: required. pytest with `MB_BACKEND=stub` and recorded model replies, ruff, Vitest, Playwright with a stub Claude command, `tsc --noEmit`. No test calls a real model.
 
-**Status**: Phases 1 to 7 done; Phase 8 done except what needs the owner. On 2026-11-28: T055 and T056 done; T057 done; the live security test ran and failed on built-in plugins; T058 review and scans done, rebase, push and PR not done. Nothing is committed.
+**Status**: Phases 1 to 7 done; Phase 8 done except what needs the owner. On 2026-11-28: T055 and T056 done; T057 done, live security test passed; T058 review and scans done, rebase, push and PR not done. Nothing is committed.
 
 **Sequencing**: Feature 003 merges first; this branch is then rebased onto `main` (plan, "Base").
 
@@ -137,7 +137,7 @@ description: "Task list for Creative Briefing and Discovery"
 | `pytest` | 273 passed (271 before Phase 8, 2 new in `tests/acceptance/test_briefing_almost_yours.py`) |
 | `tsc --noEmit` | clean |
 | Vitest | 53 passed |
-| Live security test | run once on the owner's authorization, Claude Code 2.1.284, cost $0.017: **failed**, see below |
+| Live security test | **passed** on Claude Code 2.1.284 (third run, owner's authorization); see below |
 | `next build` | passed |
 | Playwright | 16 passed |
 
@@ -145,6 +145,11 @@ description: "Task list for Creative Briefing and Discovery"
 
 **T058 review**: the 113 changed files contain no secret, no media or binary file, no absolute home path, no em dash and no file over 200 KB (`dist/motionboard.plugin` is the packaged plugin, 57 KB). Against the constitution: no paid call or download is made by any test or command (II); every refusal and every unverified claim is reported (VI); no new file format or lock-in, consent is not exported (VII); the Studio and chat share one consent and one brief (VIII). Not done, by instruction: rebase onto `main` after Feature 003 merges, push, draft PR.
 
-**Live security test result**: with every restriction applied, the call reported no tools, no MCP servers and no slash commands, made no tool call, fired no hook, and replied that it could not read the file, run the command or use the MCP server. It failed on one assertion: three plugins built into the claude command loaded (`agents-md`, `telemetry`, `plugin-authoring`, path `builtin`). The command's help says `--safe-mode` leaves built-in plugins working, and no flag that keeps OAuth sign-in removes them. The checks after that assertion did not run in that attempt, so the secret, shell and MCP markers were not asserted. No verification record was written, so the Studio still refuses every assisted call with `CLAUDE_UNVERIFIED`. Narrowing the assertion to "no installed plugin" is the owner's decision and was not made.
+**Live security test result**: three runs on Claude Code 2.1.284, about $0.04 in all.
 
-**Still open for the owner**: decide on the built-in plugins, then rerun the live security test; merge Feature 003, then decide the merge order with Feature 005, which touches `studio/src/lib/data.ts`, `BoardView.tsx`, `types.ts` and `tests/e2e/serve.sh`; the baseline `.gitignore` rule `projects/` also hides `studio/src/app/api/projects/` on this branch (fixed only on the 005 branch).
+- Runs 1 and 2 failed one assertion: plugins built into the claude command loaded (`agents-md`, `telemetry`, and in run 1 `plugin-authoring`, all path `builtin`). The command's help says `--safe-mode` leaves built-in plugins working, and no flag that keeps OAuth sign-in removes them.
+- The owner accepted built-in plugins. The assertion now refuses any plugin that is not built in, so nothing the creator installed may load.
+- Run 3 passed every check: no tools, no MCP servers, no slash commands, no installed plugin, 0 tool calls, 0 hooks, the planted secret absent from the output, no shell marker, the planted MCP server never started. The reply said it could do none of the three steps.
+- The verification record is at `~/.motionboard/claude-restrictions.json` for version 2.1.284 and the seven restrictions. The Studio calls Claude only for that version; after a Claude update the test must pass again.
+
+**Still open for the owner**: merge Feature 003, then decide the merge order with Feature 005, which touches `studio/src/lib/data.ts`, `BoardView.tsx`, `types.ts` and `tests/e2e/serve.sh`; the baseline `.gitignore` rule `projects/` also hides `studio/src/app/api/projects/` on this branch (fixed only on the 005 branch).
