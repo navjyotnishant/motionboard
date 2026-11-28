@@ -46,7 +46,8 @@ def refused_everywhere(pid, tmp_path) -> bool:
     for r in out.values():
         assert "prompt" not in r["data"] and "material" not in r["data"], "a refusal returns no content"
         never = [s for s in r["data"]["sends"] if s.get("note") == "never"]
-        assert len(never) == 3 and not any(s["sent"] for s in never)
+        assert len(never) == 2 and not any(s["sent"] for s in never)
+        assert r["data"]["disclosure"] == assist.disclosure(), "a refusal also says what is filtered and what is not"
     return True
 
 

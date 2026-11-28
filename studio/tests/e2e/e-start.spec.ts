@@ -30,6 +30,13 @@ test("start: brief first, Quick Start under consent, template unchanged", async 
   await expect(quick.locator("[data-consent]")).toBeVisible();
   await expect(quick.locator("[data-manifest]")).toContainText("What is never sent");
   await expect(quick.locator("[data-manifest]")).toContainText("Lyrics text");
+  // "never sent" promises only media; path filtering and typed credentials are disclosed apart from it
+  await expect(quick.locator("[data-manifest] [data-never] li")).toHaveText(["Song audio, any audio file",
+    "Reference images, plates, clips, any media file"]);
+  await expect(quick.locator("[data-manifest] [data-never]")).not.toContainText(/key|token|path/i);
+  await expect(quick.locator("[data-manifest] [data-filtered]")).toContainText("wherever they can be recognised");
+  await expect(quick.locator("[data-manifest] [data-filtered]")).toContainText("may be sent as written");
+  await expect(quick.locator("[data-manifest] [data-caution]")).toContainText("does not look for passwords, API keys or tokens");
   const go = quick.getByRole("button", { name: "Brainstorm three concepts" });
   await expect(go).toBeDisabled();
   const { projects } = await (await page.request.get("/api/projects")).json();

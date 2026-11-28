@@ -121,7 +121,7 @@ RULES
 Answer with JSON only, no prose around it, in this shape:
 {json.dumps(DISCOVER_SHAPE, indent=1)}"""
     return {"kind": "discover", "prompt": assist.scrub(prompt, project), "reply_shape": DISCOVER_SHAPE,
-            "reply_to": waiting["seq"], "sends": assist.manifest("brief")}
+            "reply_to": waiting["seq"], **assist.sends("brief")}
 
 
 def quick_start(conn: sqlite3.Connection, project: dict, answers: dict) -> dict:
@@ -166,7 +166,7 @@ Write three clearly different concepts. Rules:
 Answer with JSON only, no prose, in this shape:
 {QUICK_SHAPE}"""
     return {"kind": "quick_start", "prompt": assist.scrub(prompt, project), "reply_shape": QUICK_SHAPE,
-            "shots": shots, "modes": [m.slug for m in modes], "looks": looks, "sends": assist.manifest("quick_start")}
+            "shots": shots, "modes": [m.slug for m in modes], "looks": looks, **assist.sends("quick_start")}
 
 
 CONCEPT_SHAPE = {
@@ -252,7 +252,7 @@ Answer with JSON only, in this shape:
 {json.dumps(CONCEPT_SHAPE, indent=1)}"""
     return {"kind": "concepts", "prompt": assist.scrub(prompt, project), "reply_shape": CONCEPT_SHAPE,
             "reply_to": None, "forced": bool(force and not cov["ready_for_concepts"]), "missing": cov["missing"],
-            "sends": assist.manifest("brief")}
+            **assist.sends("brief")}
 
 
 def combine(conn: sqlite3.Connection, project: dict, concept_ids: list[str]) -> dict:
@@ -284,7 +284,7 @@ THE DIRECTION(S) TO WORK FROM
 Answer with JSON only, in this shape:
 {json.dumps({'concepts': CONCEPT_SHAPE['concepts']}, indent=1)}"""
     return {"kind": "combine", "prompt": assist.scrub(prompt, project), "reply_shape": CONCEPT_SHAPE,
-            "reply_to": None, "concepts": [p["id"] for p in parents], "sends": assist.manifest("brief")}
+            "reply_to": None, "concepts": [p["id"] for p in parents], **assist.sends("brief")}
 
 
 def challenge(conn: sqlite3.Connection, project: dict, about: str | None) -> dict:
@@ -319,4 +319,4 @@ CHALLENGE {target}
 Answer with JSON only, in this shape:
 {json.dumps(CHALLENGE_SHAPE, indent=1)}"""
     return {"kind": "challenge", "prompt": assist.scrub(prompt, project), "reply_shape": CHALLENGE_SHAPE,
-            "reply_to": None, "about": about, "stage": stage, "sends": assist.manifest("brief")}
+            "reply_to": None, "about": about, "stage": stage, **assist.sends("brief")}

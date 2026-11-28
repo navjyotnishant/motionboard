@@ -37,18 +37,36 @@ _MANIFEST = (
     ("Quick Start answers (mood, world, characters, look), mode and look names", ("quick_start",), ""),
     ("Reference notes and links (the creator's text)", ("brief", "context"), ""),
     ("Approved Bible as text, storyboard text fields", ("context",), "picture roles"),
+    # Never sent: guaranteed by construction. No prompt or bundle reads a media file.
     ("Song audio, any audio file", (), "never"),
     ("Reference images, plates, clips, any media file", (), "never"),
-    ("Keys or tokens, local file paths and the project folder (paths are removed from your text wherever they can be "
-     "recognised; a bare file name or a relative folder with no file name cannot always be told from ordinary words "
-     "and is sent as written)", (), "never"),
 )
+
+# Not guarantees, so kept apart from "never": what is filtered out of the text that is sent, and what cannot be.
+FILTERED = ("Local file paths are removed from the text wherever they can be recognised: the project folder, the song "
+            "file and your home folder; absolute and ~/ paths; file: links; links to this Mac or your local network "
+            "(localhost, 127.0.0.1, *.local); and relative paths that end in a file name. A bare file name "
+            "(lyrics-v2.txt) or a relative folder with no file name (plates/inbox) can read like ordinary words, so it "
+            "may be sent as written.")
+CAUTION = ("Text you write is sent as you wrote it. Motionboard never adds its own keys or session token to a call, "
+           "but it does not look for passwords, API keys or tokens in lyrics, notes or other fields: do not put "
+           "them there.")
 
 
 def manifest(kind: str) -> list[dict]:
     """What a prompt or bundle of this kind contains, and what it never does."""
     return [{"content": content, "sent": kind in kinds, **({"note": note} if note else {})}
             for content, kinds, note in _MANIFEST]
+
+
+def disclosure() -> dict:
+    """What is filtered from the text that is sent, and what the creator must keep out of it themselves."""
+    return {"filtered": FILTERED, "caution": CAUTION}
+
+
+def sends(kind: str) -> dict:
+    """The manifest and the disclosure, as every prompt, bundle and refusal reports them."""
+    return {"sends": manifest(kind), "disclosure": disclosure()}
 
 
 def state(conn: sqlite3.Connection, project_id: str) -> dict:
@@ -102,7 +120,7 @@ def require(conn: sqlite3.Connection, project: dict, kind: str) -> dict:
         hint=("resume it with mb assist --resume when the creator says so" if st["paused"] else
               "show the creator what would be given to a model, and on their explicit yes run "
               f"mb assist -p {project['id']} --allow --note \"<their words>\". The brief stays editable by hand"),
-        data={"assist": st["assist"], "paused": st["paused"], "sends": manifest(kind)})
+        data={"assist": st["assist"], "paused": st["paused"], **sends(kind)})
 
 
 # --- local path removal ---------------------------------------------------------------------------------------
@@ -249,4 +267,4 @@ def context(conn: sqlite3.Connection, project: dict, role: str) -> dict:
                                "motion_prompt", "state")}
             | {"has_figure": bool(s["has_figure"]), "lip_sync": bool(s["lip_sync"])}
             for s in conn.execute("SELECT * FROM shot WHERE project_id = ? ORDER BY ord", (pid,))]
-    return {"role": role, "material": scrub_obj(material, project), "sends": manifest("context")}
+    return {"role": role, "material": scrub_obj(material, project), **sends("context")}

@@ -6,6 +6,7 @@ import { connection, NextResponse } from "next/server";
 import { z } from "zod";
 import { engineRefusal, failure } from "@/lib/assisted";
 import { claudeReady } from "@/lib/claude";
+import { disclose, type Sends } from "@/lib/disclosure";
 import { runMb } from "@/lib/mb";
 
 const Query = z.object({
@@ -13,10 +14,6 @@ const Query = z.object({
   kind: z.enum(["discover", "concepts", "challenge", "quick_start"]).default("discover"),
   prompt: z.enum(["0", "1"]).default("0"),
 });
-const NEVER = ["Song audio, any audio file", "Reference images, plates, clips, any media file",
-  "Keys or tokens, local file paths and the project folder (paths are removed from your text wherever they can be "
-    + "recognised; a bare file name or a relative folder with no file name cannot always be told from ordinary words "
-    + "and is sent as written)"];
 
 export async function GET(req: Request) {
   await connection();
@@ -28,11 +25,13 @@ export async function GET(req: Request) {
   const ready = await claudeReady();
   // The manifest is the engine's, per kind of call. Quick Start has its own: `mb concepts prompt` returns it
   // whether it refuses (no consent) or succeeds, and writes nothing either way.
-  let sends = status.data.sends;
+  let sends = status.data.sends as Sends;
+  let disclosure = status.data.disclosure as { filtered: string; caution: string } | undefined;
   let text: string | null = null;
   if (kind === "quick_start") {
     const made = await runMb(["concepts", "prompt", "-p", p]);
-    sends = made.data.sends ?? sends;
+    sends = (made.data.sends as Sends | undefined) ?? sends;
+    disclosure = (made.data.disclosure as typeof disclosure) ?? disclosure;
     if (prompt === "1") {
       if (!made.ok) return engineRefusal(made);
       text = String(made.data.prompt);
@@ -45,7 +44,7 @@ export async function GET(req: Request) {
   return NextResponse.json({
     assist: { state: status.data.assist, paused: status.data.paused, allowed_at: status.data.allowed_at,
       active: status.data.active },
-    sends, never: NEVER, prompt: text,
+    sends, ...disclose(sends, disclosure), prompt: text,
     claude: ready.ok ? { ok: true, version: ready.version } : { ok: false, code: ready.code, message: ready.message },
   });
 }

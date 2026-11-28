@@ -43,7 +43,7 @@ def assist_main(ctx: typer.Context,
         p = projects.get(conn, project)
         r.project = p["id"]
         st = assist.change(conn, p, actions[0], ACTOR(), note) if actions else assist.state(conn, p["id"])
-        r.data = {**st, "sends": assist.manifest("brief")}
+        r.data = {**st, **assist.sends("brief")}
         if actions:
             r.verified.append(f"recorded: {actions[0]} (via {st['via']})"
                               + (f", in the creator's words: {st['note']}" if st["note"] else ""))
@@ -64,7 +64,7 @@ def assist_check(project: str = ProjectOpt, as_json: bool = JsonOpt) -> None:
         p = projects.get(conn, project)
         r.project = p["id"]
         st = assist.require(conn, p, "context")
-        r.data = {"assist": st["assist"], "paused": st["paused"], "sends": assist.manifest("context")}
+        r.data = {"assist": st["assist"], "paused": st["paused"], **assist.sends("context")}
         r.verified.append("consent is active; do not ask the creator again")
 
     run("mb assist check", as_json, go)
