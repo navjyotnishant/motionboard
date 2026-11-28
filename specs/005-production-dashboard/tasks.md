@@ -90,3 +90,7 @@ Phases 1 and 2: the dashboard with grounded status and correct Resume links. Eve
 - **T024**: screenshots are in `screenshots/`. The quickstart was not walked by hand; the browser suite covers its steps. Its `project-review` file name is correct.
 - **Card layout**: the attention line and "Next:" are on separate lines, so neither is cut on a narrow card.
 - **`c-queue` (existing test)**: passed 4 of 5 full runs on this branch. The one failure saw 1 of 4 clips ready after 60 s; the next runs passed with no change. Not caused by a dashboard read as far as found; recorded as an open flake.
+
+## Rebased onto Feature 004 (2026-11-28)
+
+On a local branch `005-on-004`. Conflicts in `studio/src/lib/data.ts`, `tests/e2e/serve.sh` and `tests/unit/art.test.ts` were both sides adding fields or seed steps; both are kept. With 004's tables present, a film without a brief shows its Brief stage as "not used" and the Creative Foundation section as "No creative brief yet". The brief browser test now writes rows into the real `creative_brief` table. The table-absent check covers only the dashboard's own adapter, because the Studio requires schema 5 since 004. Combined runs: `tsc` clean, Vitest 76, `next build`, Playwright 24 (both features' specs).

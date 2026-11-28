@@ -272,11 +272,13 @@ test("Creative Foundation reads the Feature 004 brief, confirmed entries only, a
   } finally {
     execFileSync("sqlite3", [db, "DELETE FROM creative_brief WHERE id IN ('B1', 'B2');"]);
   }
-  // a database without the table (before migration 0005) still works: the brief is "not available"
+  // The dashboard's own adapter works without the table. (Since Feature 004 the Studio needs schema 5, so a real
+  // database always has it and the board itself requires it; this checks only the dashboard's detection.)
   execFileSync("sqlite3", [db, "ALTER TABLE creative_brief RENAME TO creative_brief_away;"]);
   try {
-    expect((await (await page.request.get(`/api/projects/${id("done")}`)).json()).overview.brief).toEqual({ available: false });
-    expect((await (await page.request.get("/api/projects")).json()).brief_available).toBe(false);
+    const home = await (await page.request.get("/api/projects")).json();
+    expect(home.brief_available).toBe(false);
+    expect(home.projects.find((x: Prod) => x.id === id("done")).stages[0]).toMatchObject({ name: "brief", state: "unavailable" });
   } finally {
     execFileSync("sqlite3", [db, "ALTER TABLE creative_brief_away RENAME TO creative_brief;"]);
   }
