@@ -23,6 +23,15 @@ export function BriefWorkspace({ id }: { id: string }) {
   const [since, setSince] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [tab, setTab] = useState<"brief" | "concepts">("brief");
+  // A link can name the tab and a challenge to show (the dashboard's attention items use this). Read once.
+  const [focus, setFocus] = useState<string | null>(null);
+  useEffect(() => {
+    try {
+      const q = new URLSearchParams(window.location.search);
+      if (q.get("tab") === "concepts" || q.get("challenge")) setTab("concepts");
+      setFocus(q.get("challenge"));
+    } catch {}
+  }, []);
   const [which, setWhich] = useState<"pending" | "approved">("pending");
   const [panel, setPanel] = useState<"approve" | "changes" | "sources" | "sendback" | null>(null);
   const [note, setNote] = useState("");
@@ -158,7 +167,7 @@ export function BriefWorkspace({ id }: { id: string }) {
                 <BriefDocument board={board} version={shown} editable={editable} reload={reload} />
               </div>
             </div>
-          ) : <Concepts board={board} info={info} reload={reload} />}
+          ) : <Concepts board={board} info={info} reload={reload} focus={focus} />}
         </div>
       </main>
     </div>

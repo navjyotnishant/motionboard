@@ -31,13 +31,22 @@ export function StartFlow() {
     setProject(j.project); setStep("choose");
   }
 
+  // A Quick Start concept is selected first; if selecting it fails, nothing is drafted and the reason is shown.
   async function draft(mode: string, look: string, shotsFile?: string, concept?: string) {
     if (!project) return;
-    setBusy("draft");
-    if (concept) await mb("concepts_choose", { project, concept });
+    setBusy("draft"); setError(null);
+    if (concept) {
+      const chosen = await mb("concepts_choose", { project, concept });
+      if (!chosen.ok) {
+        setBusy(null);
+        setError(`The concept could not be selected, so no board was drafted: ${chosen.error?.message || "the engine refused"}`);
+        return;
+      }
+    }
     const r = await mb("draft", { project, mode, look, shots_file: shotsFile });
     setBusy(null); toast(r);
     if (r.ok) router.push(`/p/${project}?view=grid`);
+    else setError(`The board was not drafted: ${r.error?.message || "the engine refused"}`);
   }
 
   async function startBrief() {
@@ -93,6 +102,7 @@ export function StartFlow() {
       <div>
         <h1 className="text-[20px] font-medium">How do you want to start?</h1>
         <p className="text-fg2">Develop the idea in a creative brief first, or go straight to a board with a template or Quick Start.</p>
+        {error && <div data-start-error role="alert" className="mt-2 text-bad">{error}</div>}
       </div>
       <section data-start="brief" className="rounded-md border border-line bg-s1 p-4">
         <h2 className="text-[15px] font-medium">Creative Brief</h2>
@@ -113,7 +123,7 @@ export function StartFlow() {
         <h2 className="mb-1 text-[15px] font-medium">Quick Start</h2>
         <p className="mb-3 text-[13px] text-fg2">Three concepts with shot lists from Claude. Pick one to draft the board.</p>
         {project && <BrainstormForm project={project} looks={modes?.looks ?? []} busy={busy === "draft"}
-          onPick={(c: Concept) => draft(c.mode, c.look, c.shots_file, c.id || undefined)} />}
+          onPick={(c: Concept) => draft(c.mode, c.look, c.shots_file, c.id)} />}
       </section>
     </div>
   );

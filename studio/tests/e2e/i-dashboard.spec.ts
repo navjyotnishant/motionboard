@@ -284,6 +284,63 @@ test("Creative Foundation reads the Feature 004 brief, confirmed entries only, a
   }
 });
 
+test("a review opens where it is read: a challenge in the brief's Concepts, a crew review on its shot", async ({ page }) => {
+  // Post-merge review, issue 2. Two unresolved reviews in the throwaway database only, removed afterwards: a
+  // creative developer's blocking challenge (Feature 004) and a cinematographer's plate review naming shot 2 (003).
+  const db = `${E2E}/home/motionboard.db`;
+  const pid = id("review");
+  mbChat("brief", "start", "-p", pid); // challenges are read in the brief workspace, which needs a brief
+  const plate = JSON.stringify([{ shots: [2], observation: "The light falls the wrong way.", recommendation: "Key it from the left." }]);
+  execFileSync("sqlite3", [db, `
+    INSERT INTO critique (id, project_id, stage, role, verdict, summary, findings, created_at)
+      VALUES ('KCH1', '${pid}', 'concept', 'creative_developer', 'blocked', 'The ending lets everyone off too easily.', '[]', '2026-11-28T10:00:00Z');
+    INSERT INTO critique (id, project_id, stage, role, verdict, summary, findings, created_at)
+      VALUES ('KPL1', '${pid}', 'plate', 'cinematographer', 'revise', 'Shot 2 is lit against the story.', '${plate}', '2026-11-28T10:01:00Z');`]);
+  try {
+    await login(page);
+    const p = (await api(page)).find((x) => x.id === pid)!;
+    const challenge = `/p/${pid}/brief?tab=concepts&challenge=KCH1`;
+    expect(p.attention.filter((a) => a.kind.startsWith("critique_")).map((a) => [a.kind, a.href, a.action])).toEqual([
+      ["critique_blocked", challenge, "Read the challenge"],
+      ["critique_revise", `/p/${pid}?view=grid&shot=2`, "Read the review"]]);
+    expect(p.next).toEqual({ label: "Read the challenge", href: challenge }); // a blocking challenge comes first
+
+    // the displayed issue names a challenge, never Art Direction
+    await page.goto(`/p/${pid}?view=overview`);
+    const blocked = page.locator("[data-section='attention'] [data-attention='critique_blocked']");
+    await expect(blocked).toContainText("Blocked: Creative developer challenge");
+    await expect(blocked).toContainText("· Brief");
+    await expect(blocked).toContainText("The ending lets everyone off too easily.");
+    await expect(blocked).toContainText("Read the challenge");
+    await expect(blocked).not.toContainText("· Art");
+
+    // it opens the brief workspace's Concepts tab with that challenge marked
+    await blocked.click();
+    await page.waitForURL((u) => u.pathname === `/p/${pid}/brief` && u.searchParams.get("challenge") === "KCH1");
+    const shown = page.locator("[data-challenges] [data-challenge='KCH1']");
+    await expect(shown).toBeVisible();
+    await expect(shown).toHaveAttribute("data-focused", "true");
+    await expect(shown).toContainText("The ending lets everyone off too easily.");
+    await expect(page.locator("[data-brief-document]")).toHaveCount(0); // the Concepts tab, not the brief
+
+    // the crew's plate review opens Grid on the shot it names, with the note in that shot's panel
+    await page.goto(`/p/${pid}?view=overview`);
+    const revise = page.locator("[data-section='attention'] [data-attention='critique_revise']");
+    await expect(revise).toContainText("Cinematographer suggests changes");
+    await expect(revise).toContainText("shot 2");
+    await revise.click();
+    await expect(page).toHaveURL(new RegExp(`/p/${pid}\\?view=grid&shot=2$`));
+    await expect(page.locator("aside [data-findings]")).toHaveText("1 review note");
+
+    // the activity names the challenge and links to it too
+    await page.goto(`/p/${pid}?view=overview`);
+    const act = page.locator("[data-section='activity'] a", { hasText: "Creative developer challenge: blocked" });
+    await expect(act).toHaveAttribute("href", challenge);
+  } finally {
+    execFileSync("sqlite3", [db, "DELETE FROM critique WHERE id IN ('KCH1', 'KPL1');"]);
+  }
+});
+
 test("forty films load in under a second with a fixed number of queries", async ({ page }) => {
   // 35 more rows copied from one film, in the throwaway database only
   const db = `${E2E}/home/motionboard.db`;

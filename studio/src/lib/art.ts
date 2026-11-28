@@ -97,5 +97,5 @@ export function findingsFor(board: Board, ord: number) {
 
 export const ROLE_LABEL: Record<string, string> = {
   director: "Director", production_designer: "Production designer", cinematographer: "Cinematographer",
-  editor: "Editor", emotion_editor: "Emotional editor", creator: "Creator",
+  editor: "Editor", emotion_editor: "Emotional editor", creator: "Creator", creative_developer: "Creative developer",
 };

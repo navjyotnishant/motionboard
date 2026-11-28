@@ -7,6 +7,7 @@
 //   fail     exit 1 with an error
 //   garbage  exit 0 with prose that is not JSON
 //   noflags  --help no longer offers --safe-mode, so the Studio must refuse before any call
+//   one      a usable reply, but Quick Start gets one concept instead of three
 const fs = require("fs");
 const path = require("path");
 
@@ -58,7 +59,7 @@ function reply(p) {
       camera: "slow push in", has_figure: true, lip_sync: false }));
     return { concepts: ["Stub Rivers", "Stub Letters", "Stub Rooms"].map((t, i) => ({ title: t, premise: `${t}. Two sentences.`,
       hero_image_idea: `${t} hero`, mode: modes[i % Math.max(modes.length, 1)] || "mood-loop", look: looks[i % Math.max(looks.length, 1)] || "cosmic",
-      sample_shots: ["one", "two", "three"], shots: shots(t) })) };
+      sample_shots: ["one", "two", "three"], shots: shots(t) })).slice(0, mode === "one" ? 1 : 3) };
   }
   if (kind === "challenge") {
     return { verdict: "revise", summary: "The brief holds, but the ending is safe.",

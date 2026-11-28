@@ -9,8 +9,10 @@ material: text and numbers, no media and no local file path.
 """
 
 import json
+import re
 import sqlite3
 from pathlib import Path
+from urllib.parse import unquote
 
 from motionboard.briefing import sources, store
 from motionboard.db import repo
@@ -101,16 +103,92 @@ def require(conn: sqlite3.Connection, project: dict, kind: str) -> dict:
         data={"assist": st["assist"], "paused": st["paused"], "sends": manifest(kind)})
 
 
+# --- local path removal ---------------------------------------------------------------------------------------
+# Every text given to a model or handed to a crew skill passes through scrub(). It removes anything that names a
+# place on this machine, wherever it appears (the creator's notes, lyrics, crew documents, the brief), and keeps
+# web links and ordinary words. Rules, in order:
+#   1. the project folder, the song file and the home folder, exactly (also when the creator typed them);
+#   2. file: URIs, and links to this machine (localhost, 127.x, ::1, 0.0.0.0, *.local), with or without http://;
+#   3. other links, with or without http(s)://, are kept as they are, unless they carry a path of rule 1;
+#   4. absolute paths: "/" plus at least two parts ("/Volumes/Music/a.wav", "/tmp/x"), or one part under a
+#      known root ("/Users", "/Volumes", "/tmp", ...); spaces only between plain words ("/My Music/take 1.wav");
+#   5. "~/..." and "~name/...", "./..." and "../...", Windows drive and network paths;
+#   6. relative paths that end in a file name ("plates/shot-01.png", "audio/segment.wav").
+# A lone slash between words ("and/or", "24/7", "AC/DC", "I fall / you rise") is not a path and stays.
+
+_ROOTS = ("Users", "Volumes", "tmp", "private", "var", "home", "opt", "etc", "mnt", "media", "Applications",
+          "Library", "System", "usr", "srv", "root", "dev", "net", "Network", "cores")
+_SEG = r"[^\s/\\\"'<>|`\x00]+"
+_WORD = r"[\w.&+'-]+"  # a folder or file name part that may sit next to a space ("My Music", "take 1.wav")
+_EXT = r"\.[A-Za-z][A-Za-z0-9]{0,4}\b"
+_PARTS = rf"(?:/(?:{_WORD}(?: {_WORD})+|{_SEG})(?=/))"  # a middle part: spaces only between plain words
+_LAST = rf"(?:/{_WORD}(?: {_WORD})*{_EXT}|/{_SEG})"  # a last part: spaces only if it ends in a file name
+_LEAD = r"(?<![\w:/.~\\-])"  # a path starts at a word boundary, never inside a link or a word
+_URL = re.compile(r"\b[a-zA-Z][a-zA-Z0-9+.-]*://[^\s\"'<>`\x00]+")
+_TLDS = ("com|org|net|io|co|ai|app|dev|me|tv|fm|be|ly|gl|so|to|uk|us|ca|au|de|fr|es|it|nl|in|jp|online|music|art|"
+         "studio|xyz|info|edu|gov|link|site|page|video|band|audio")
+_WEB = re.compile(rf"(?<![\w@/.~-])(?:www\.[\w-]+(?:\.[\w-]+)+|[\w-]+(?:\.[\w-]+)*\.(?:{_TLDS}))(?::\d+)?/"
+                  r"[^\s\"'<>`\x00]*", re.I)  # a link written without http(s)://
+_LOCAL_WEB = re.compile(r"(?<![\w@/.~-])(?:localhost|127(?:\.\d+){3}|0\.0\.0\.0)(?::\d+)?(?:[/?#][^\s\"'<>`\x00]*)?",
+                        re.I)  # this machine written without http://
+_FILE_URI = re.compile(r"\bfile:(?://)?[^\s\"'<>`\x00]*", re.I)
+_LOCAL_HOST = re.compile(r"^(?:[a-z][a-z0-9+.-]*://)?(?:[^/@\s]*@)?(?:localhost|127(?:\.\d+){3}|0\.0\.0\.0|\[::1\]|"
+                         r"[^/:\s]+\.local)(?::\d+)?(?:[/?#]|$)", re.I)
+_ABSOLUTE = re.compile(_LEAD + rf"{_PARTS}+{_LAST}|" + _LEAD + rf"/(?:{'|'.join(_ROOTS)})\b/?")
+_TILDE = re.compile(_LEAD + rf"~[\w.-]*{_PARTS}*{_LAST}")
+_DOTTED = re.compile(_LEAD + rf"\.{{1,2}}/(?:{_SEG}/)*{_SEG}")
+_WINDOWS = re.compile(r"(?<![\w])(?:[A-Za-z]:[\\/]|\\\\[\w.$-]+\\)[^\s\"'<>|`\x00]*")
+_RELATIVE = re.compile(_LEAD + r"(?:[\w.-]+/)+[\w.-]*\.[A-Za-z][A-Za-z0-9]{0,4}\b")
+_TRAILING = ".,;:!?)]}"
+
+
+def _paths(project: dict) -> list[str]:
+    known = {project.get("folder"), project.get("song_path"), str(Path.home())}
+    return sorted((p for p in known if p and len(p) > 1), key=len, reverse=True)
+
+
+def _cut(m: re.Match) -> str:
+    """Replace a match, keeping sentence punctuation that followed the path."""
+    s = m.group(0)
+    tail = len(s) - len(s.rstrip(_TRAILING))
+    return REMOVED + (s[len(s) - tail:] if tail else "")
+
+
 def scrub(text: str, project: dict) -> str:
-    """Remove local paths from text that is about to be given to a model."""
-    for p in {project.get("folder"), project.get("song_path"), str(Path.home())}:
-        if p:
-            text = text.replace(p, REMOVED)
-    return text
+    """Remove local paths from text that is about to be given to a model (rules above)."""
+    if not text:
+        return text
+    exact = _paths(project)
+    for p in exact:
+        text = text.replace(p, REMOVED)
+    text = _FILE_URI.sub(_cut, text)
+    text = _LOCAL_WEB.sub(_cut, text)
+    links: list[str] = []
+
+    def keep(m: re.Match) -> str:
+        url = m.group(0)
+        if _LOCAL_HOST.match(url) or any(p in unquote(url) for p in exact):
+            return _cut(m)
+        links.append(url)
+        return f"\x00{len(links) - 1}\x00"
+
+    text = _URL.sub(keep, text)  # links are set aside so their own slashes are never read as paths
+    text = _WEB.sub(keep, text)
+    for rule in (_WINDOWS, _TILDE, _DOTTED, _ABSOLUTE, _RELATIVE):
+        text = rule.sub(_cut, text)
+    return re.sub(r"\x00(\d+)\x00", lambda m: links[int(m.group(1))], text)
 
 
 def scrub_obj(obj, project: dict):
-    return json.loads(scrub(json.dumps(obj), project))
+    """scrub() applied to every string in a JSON-shaped value, keys included. Works on the values themselves, so a
+    path is found whatever characters it contains and the structure is never altered."""
+    if isinstance(obj, str):
+        return scrub(obj, project)
+    if isinstance(obj, dict):
+        return {scrub(k, project) if isinstance(k, str) else k: scrub_obj(v, project) for k, v in obj.items()}
+    if isinstance(obj, (list, tuple)):
+        return [scrub_obj(v, project) for v in obj]
+    return obj
 
 
 def brief_for_handoff(body: dict | None) -> dict | None:

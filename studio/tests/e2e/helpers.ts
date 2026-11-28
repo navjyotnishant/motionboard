@@ -18,7 +18,7 @@ export function mbChat(...args: string[]) {
 
 /** The stand-in claude command: how it behaves next, and every model call it has received. */
 export const briefProject = () => fs.readFileSync(path.join(E2E, "project-brief"), "utf8").trim();
-export const claudeMode = (mode: "ok" | "fail" | "garbage" | "noflags") => fs.writeFileSync(path.join(E2E, "claude-mode"), mode);
+export const claudeMode = (mode: "ok" | "fail" | "garbage" | "noflags" | "one") => fs.writeFileSync(path.join(E2E, "claude-mode"), mode);
 export type StubCall = { args: string[]; kind: string; cwd: string; holds: string[]; token: string | null; mode: string };
 export function claudeCalls(): StubCall[] {
   const f = path.join(E2E, "calls.log");

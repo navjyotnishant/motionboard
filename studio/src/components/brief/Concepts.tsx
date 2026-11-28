@@ -2,7 +2,7 @@
 // Concept directions. Showing them selects nothing. The Director's Recommendation is an argument, with "I agree"
 // and "I disagree": neither selects a direction. "Select this direction" is its own control on each card, the
 // creator's own act, and can be changed until the brief is approved. There is no draft button here.
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { mb } from "@/lib/client";
 import { useToast } from "@/components/ui/Toast";
 import type { Board, Concept } from "@/components/board/types";
@@ -21,8 +21,14 @@ const CRITERIA: [string, string][] = [["originality", "Originality"], ["emotiona
 const STATUS: Record<Concept["status"], string> = { explored: "Explored", shortlisted: "Shortlisted", rejected: "Rejected",
   selected: "Selected by you" };
 
-export function Concepts({ board, info, reload }: { board: Board; info: AssistInfo | null; reload: () => void }) {
+export function Concepts({ board, info, reload, focus }: { board: Board; info: AssistInfo | null; reload: () => void;
+  focus?: string | null }) {
   const toast = useToast();
+  // A challenge named in the link is scrolled into view and marked, once it has loaded.
+  const shown = !!focus && board.critiques.some((c) => c.id === focus);
+  useEffect(() => {
+    if (shown) document.querySelector(`[data-challenge="${CSS.escape(focus!)}"]`)?.scrollIntoView({ block: "center" });
+  }, [shown, focus]);
   const project = board.project.id;
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -138,7 +144,8 @@ export function Concepts({ board, info, reload }: { board: Board; info: AssistIn
         <div data-challenges className="space-y-2">
           <div className="text-[13px] font-medium">Challenges</div>
           {board.critiques.filter((c) => c.role === "creative_developer").map((c) => (
-            <div key={c.id} className="rounded border border-line bg-s1 p-3 text-[12px]">
+            <div key={c.id} data-challenge={c.id} data-focused={c.id === focus || undefined}
+              className={`rounded border bg-s1 p-3 text-[12px] ${c.id === focus ? "border-accent" : "border-line"}`}>
               <div className="text-fg">{c.verdict} · {c.stage}: {c.summary}</div>
               {c.findings.map((f, i) => <div key={i} className="mt-1 text-fg2">{f.observation} {f.audience_impact} {f.implication} <span className="text-fg">{f.recommendation}</span></div>)}
               <div className="mt-1 text-fg3">A model&apos;s argument for you to weigh. It changed nothing.</div>
