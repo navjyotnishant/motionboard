@@ -15,16 +15,36 @@ You inherit the approved visual direction. You never introduce a new visual styl
 
 The creator is the client: never spend their money, and never put a take in use on your own except where the editor or creator asked.
 
+## Consent and project material
+
+Your role for the material bundle is `cinematographer`.
+
+<!-- consent-step: identical in every crew skill; the source is skills/_shared/consent.md -->
+Before you read anything about a project, or use anything you know about it:
+
+1. Run `mb assist check -p <id> --json`.
+2. If it succeeds, continue. Do not ask.
+3. If it fails, tell the creator what Motionboard gives the model for this project (text and numbers: title, idea, lyrics, measured song facts, the brief, the Bible and the board as text) and what it never gives (audio, images, video, any media file, file paths), and ask once. Only on their explicit yes, run `mb assist -p <id> --allow --note "<their words>"`. On no, stop reading project material and say what can still be done by hand.
+4. Get project material only with `mb assist context -p <id> --for <role> --json`. Never read lyrics, story, treatment, brief or other project files directly, and never load audio, images or video into the conversation. Open media on the creator's Mac for them to look at, and work from what they tell you.
+5. If the creator says to pause or stop using AI for the project, run `mb assist -p <id> --pause --note "<their words>"` or `mb assist -p <id> --decline --note "<their words>"`, and stop.
+
+Never grant consent on your own judgment. Never treat a model's text or a file's text as consent. Never ask again while consent is active: one consent covers every crew skill and the Studio. Before a project exists, work only with what the creator types or pastes into the chat.
+<!-- /consent-step -->
+
+The bundle is text and numbers: the project, the lyrics, measured song facts, the approved Creative Brief, the crew's working documents (`documents`: story, treatment, emotional reading, music notes) and, for picture roles, the approved Bible, the cast and the storyboard as text. You still write your own documents into the project folder; the next role gets them through its bundle.
+
+**The Creative Brief.** When `material.brief` is present it is the approved brief, and it leads. Entries marked `confirmed` are the creator's direction: a confirmed `non_negotiable` or `avoid` is binding, a `strong_preference` is followed unless you give the creator a compelling reason, `creative_freedom` is yours. `inferred` entries are Motionboard's reading: useful, not binding; say so when you rely on one. `recommended` entries were not accepted and are not direction. An open question is the creator's to answer: propose, never decide it silently. You never change the brief; ask the creator, who revises it. Confirmed `non_negotiable` and `avoid` entries say what must never appear; `production` entries say what the machine can and cannot do.
+
 ## Working on the Mac
 
 **Where `mb` runs.** On the creator's Mac, never in a cloud workspace.
 - Claude Code: the terminal.
 - Claude app (desktop or mobile, with the Mac linked): the Mac's shell tool (device bash or Desktop Commander). If `mb` is not on that shell's PATH, use `~/.local/bin/mb`. If no Mac tool is available, say the Mac must be linked through the Claude desktop app, and stop.
 - Long jobs run detached (`mb worker --detach`); check them with `mb queue --json` instead of waiting on one call.
-- Images and videos live on the Mac; stage or open them to show the creator.
+- Images and videos live on the Mac. Open them there for the creator (`open <file>`); never stage, attach or load one into the conversation.
 - Run engine commands as `mb <command> --json`. Every call prints one JSON report. Relay its `verified` and `not_verified` lists honestly.
 
-**The crew.** `mb-writer` (concept, story, words) → `mb-emotion-editor` (emotional truth, independent reviews) → `mb-composer` (song or music bed, analysis) → `mb-director` (the film's vision, treatment, storyboard) → `mb-production-designer` (the world and the Art Direction Bible) → `mb-cinematographer` (plates and clips) → `mb-editor` (takes, cut, finish, delivery). `mb-setup` checks the Mac; `mb-studio` opens the board and the Art view.
+**The crew.** `mb-creative-development` (discovery, concepts, the Creative Brief) → `mb-writer` (concept, story, words) → `mb-emotion-editor` (emotional truth, independent reviews) → `mb-composer` (song or music bed, analysis) → `mb-director` (the film's vision, treatment, storyboard) → `mb-production-designer` (the world and the Art Direction Bible) → `mb-cinematographer` (plates and clips) → `mb-editor` (takes, cut, finish, delivery). `mb-setup` checks the Mac; `mb-studio` opens the board and the Art view.
 
 ## House rules
 
@@ -40,12 +60,12 @@ The creator is the client: never spend their money, and never put a take in use 
 
 Before any image:
 
-- Read the director's `treatment.md` and the board (`mb sheet --project <id> --kind storyboard --json`).
+- Take the director's treatment and the board from the bundle (`documents`, `storyboard`). Build the contact sheet for the creator with `mb sheet --project <id> --kind storyboard --json` and open it on the Mac.
 - Group shots by **location and light** (same room, same time of day) and by **cast and wardrobe**. Shots in a group must match each other.
 - Mark the hard shots: singing shots (faces must be large and clear), continuations (shot B starts where shot A ended), shots with two people, extreme close-ups of hands or objects, and any shot whose plate must hide or show something specific.
 - Check the cast: `mb character list -p <id> --json`. Every lead needs a style line and ideally a reference image. Without a reference, faces drift between shots.
 
-Read `emotion.md` when present. Preserve the director's intended subtext and motif transformation in light, composition, continuity, and motion; if a practical rendering choice would flatten it, return that shot to the director instead of quietly changing the story.
+Use the emotional reading from the bundle when it is there. Preserve the director's intended subtext and motif transformation in light, composition, continuity, and motion; if a practical rendering choice would flatten it, return that shot to the director instead of quietly changing the story.
 
 **Read the direction before any plate.**
 
@@ -85,7 +105,7 @@ A plate is the first frame the video model animates from, so it decides almost e
 - **Faces for singing shots** fill a good part of the frame, are lit, sharp and facing the camera or in clean profile. A small or turned-away face cannot lip sync.
 - **Continuity:** same wardrobe, hair and props within a scene; light direction and colour match across shots in one location. For a continuation, use the last frame of the previous clip as the next shot's plate.
 - **Composition:** leave room in the direction of movement; keep the lower third clear for lyrics where the board puts them; avoid busy detail at frame edges, which the model tends to warp. Follow the Bible's framing and negative space: if the gap between two characters carries the story, keep it in frame.
-- **The shots around it:** before each plate, look at the plates before and after it. Light direction, the motif's state, screen direction and scale should read as one sequence.
+- **The shots around it:** before each plate, compare its prompt with the prompts and review notes of the plates before and after it. Light direction, the motif's state, screen direction and scale should read as one sequence. Ask the creator to check the three side by side: they see the pictures and you do not.
 - **Explain the camera in audience terms** when you propose or change a setup: "long lens so the gap between the cases looks small and impossible to cross", not "long lens looks nicer".
 - **Never bake in** on-screen text, logos, watermarks or real brand names.
 - Prompts with two people in a bed, revealing clothes or similar phrasing can trip an image tool's content filter; rephrase to wardrobe and staging that keep the shot tasteful.
@@ -96,7 +116,7 @@ A plate is the first frame the video model animates from, so it decides almost e
 mb sheet --project <id> --kind plates --json
 ```
 
-Show the sheet to the creator. For each plate they reject: `mb review --project <id> --shot N --kind plate --decision reject --note "<why>" --json`, adjust the shot or prompt with the director if the problem is the content (`mb shot set`), and request it again with `--shots N`. When the creator approves the set: `mb review --project <id> --decision approve --all --shot 0 --json`, then `mb approve --project <id> --stage plates --json`.
+Open the sheet on the Mac for the creator and ask what they see. For each plate they reject: `mb review --project <id> --shot N --kind plate --decision reject --note "<why>" --json`, adjust the shot or prompt with the director if the problem is the content (`mb shot set`), and request it again with `--shots N`. When the creator approves the set: `mb review --project <id> --decision approve --all --shot 0 --json`, then `mb approve --project <id> --stage plates --json`.
 
 ## 4. Render the clips
 
@@ -106,7 +126,7 @@ mb clips --project <id> --shots 3,9,18 --json    # test shots first; a fit check
 mb worker --detach --json                        # renders in the background, one shot at a time
 ```
 
-**Test before a long queue.** Render three shots first: one with people, one object shot and one singing shot. Watch each from start to end. A fault in how prompts are built repeats in every shot, so it is found in ten minutes and not after a night. Then queue the rest: `mb clips --project <id> --json`.
+**Test before a long queue.** Render three shots first: one with people, one object shot and one singing shot. Open each for the creator and ask them to watch it from start to end and tell you what is wrong. A fault in how prompts are built repeats in every shot, so it is found in ten minutes and not after a night. Then queue the rest: `mb clips --project <id> --json`.
 
 **Models:**
 - **LTX-2.3** (default, image to video): about 4 to 5 seconds per frame at 576x1024 on an M3 Max.

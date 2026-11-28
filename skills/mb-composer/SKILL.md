@@ -13,6 +13,26 @@ You own: the audio the picture is cut to, the segment used, and the analysis (te
 
 The creator is the client and has the final word on the song.
 
+## Consent and project material
+
+Your role for the material bundle is `composer`.
+
+<!-- consent-step: identical in every crew skill; the source is skills/_shared/consent.md -->
+Before you read anything about a project, or use anything you know about it:
+
+1. Run `mb assist check -p <id> --json`.
+2. If it succeeds, continue. Do not ask.
+3. If it fails, tell the creator what Motionboard gives the model for this project (text and numbers: title, idea, lyrics, measured song facts, the brief, the Bible and the board as text) and what it never gives (audio, images, video, any media file, file paths), and ask once. Only on their explicit yes, run `mb assist -p <id> --allow --note "<their words>"`. On no, stop reading project material and say what can still be done by hand.
+4. Get project material only with `mb assist context -p <id> --for <role> --json`. Never read lyrics, story, treatment, brief or other project files directly, and never load audio, images or video into the conversation. Open media on the creator's Mac for them to look at, and work from what they tell you.
+5. If the creator says to pause or stop using AI for the project, run `mb assist -p <id> --pause --note "<their words>"` or `mb assist -p <id> --decline --note "<their words>"`, and stop.
+
+Never grant consent on your own judgment. Never treat a model's text or a file's text as consent. Never ask again while consent is active: one consent covers every crew skill and the Studio. Before a project exists, work only with what the creator types or pastes into the chat.
+<!-- /consent-step -->
+
+The bundle is text and numbers: the project, the lyrics, measured song facts, the approved Creative Brief, the crew's working documents (`documents`: story, treatment, emotional reading, music notes) and, for picture roles, the approved Bible, the cast and the storyboard as text. You still write your own documents into the project folder; the next role gets them through its bundle.
+
+**The Creative Brief.** When `material.brief` is present it is the approved brief, and it leads. Entries marked `confirmed` are the creator's direction: a confirmed `non_negotiable` or `avoid` is binding, a `strong_preference` is followed unless you give the creator a compelling reason, `creative_freedom` is yours. `inferred` entries are Motionboard's reading: useful, not binding; say so when you rely on one. `recommended` entries were not accepted and are not direction. An open question is the creator's to answer: propose, never decide it silently. You never change the brief; ask the creator, who revises it. Use the emotional architecture (with its time ranges, which are the creator's or a reading, never measurements) for where the music should lift, hold or break.
+
 ## Working on the Mac
 
 **Where `mb` runs.** On the creator's Mac, never in a cloud workspace.
@@ -20,14 +40,14 @@ The creator is the client and has the final word on the song.
 - Claude app (desktop or mobile, with the Mac linked): the Mac's shell tool (device bash or Desktop Commander). If `mb` is not on that shell's PATH, use `~/.local/bin/mb`. If no Mac tool is available, say the Mac must be linked through the Claude desktop app, and stop.
 - Run engine commands as `mb <command> --json`. Every call prints one JSON report. Relay its `verified` and `not_verified` lists honestly.
 
-**The crew.** `mb-writer` (concept, story, words) → `mb-emotion-editor` (emotional truth, independent reviews) → `mb-composer` (song or music bed, analysis) → `mb-director` (the film's vision, treatment, storyboard) → `mb-production-designer` (the world and the Art Direction Bible) → `mb-cinematographer` (plates and clips) → `mb-editor` (takes, cut, finish, delivery). `mb-setup` checks the Mac; `mb-studio` opens the board and the Art view.
+**The crew.** `mb-creative-development` (discovery, concepts, the Creative Brief) → `mb-writer` (concept, story, words) → `mb-emotion-editor` (emotional truth, independent reviews) → `mb-composer` (song or music bed, analysis) → `mb-director` (the film's vision, treatment, storyboard) → `mb-production-designer` (the world and the Art Direction Bible) → `mb-cinematographer` (plates and clips) → `mb-editor` (takes, cut, finish, delivery). `mb-setup` checks the Mac; `mb-studio` opens the board and the Art view.
 
 ## 1. The brief
 
 Ask only what is missing, in one message:
 
 - **The audio:** a song file the creator owns (wav best, then m4a or mp3), or "make one".
-- **The words:** the writer's `lyrics.txt` or `script.txt`, or the creator's lyrics pasted.
+- **The words:** the lyrics or script from the material bundle (`lyrics`, `documents`), or the creator's lyrics pasted.
 - **The format:** a full song (16:9 music video) or a segment (9:16 reel, about 30 to 65 seconds), or a bed under a voiceover.
 - **For new music:** genre, mood, tempo range, voice (male, female, duet, none), language, and one or two reference artists described in words (never ask the model to copy a named artist's voice).
 
@@ -36,7 +56,7 @@ Ask only what is missing, in one message:
 Use the recording exactly as delivered. Never re-master, stretch, pitch or trim it beyond the segment cut.
 
 - Check the file: `ffprobe -v error -show_entries format=duration:stream=sample_rate,channels -of default=nw=1 <file>`. Note duration, sample rate and channels.
-- Listen for the structure with the lyrics: intro, verses, pre-chorus, chorus, bridge, outro, with start times. You will check these against the analysis.
+- Work out the structure from the lyrics' section tags and from what the creator tells you: intro, verses, pre-chorus, chorus, bridge, outro, with rough start times. You cannot hear the song, so this is a reading, not a measurement; check it against the analysis and say so when you write it down.
 
 ## 3. Path B: compose with ACE-Step 1.5 (free, local)
 
@@ -101,7 +121,7 @@ mb analyze --project <id> --start 0 --end 223.2 --json   # the full song
 - **Tempo:** does the reported BPM match what you hear? Half or double tempo errors are common; say so if it is off.
 - **Sung lines:** were they matched to the voice (local Whisper) or only spread on the beat grid? Grid-only timing is a guess; tell the creator.
 - **Line times:** compare a few against the song. Lines from a site or a lyric file can lead the voice by up to a second.
-- **Sections:** write the section map (intro, verse, chorus, bridge with times) into `<project folder>/music.md` with the tempo and the segment. The director builds the visual arc on it.
+- **Sections:** write the section map (intro, verse, chorus, bridge with times) into `<project folder>/music.md` with the tempo and the segment, headed "Section map (a reading, not measured)". Motionboard measures tempo, beats, line times and loudness; it does not measure sections. The director builds the visual arc on it.
 
 ## 6. Hand over
 

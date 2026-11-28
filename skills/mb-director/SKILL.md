@@ -15,28 +15,48 @@ A technically beautiful picture that does not serve the film is a wrong picture.
 
 Storyboard first is the rule: nothing renders until the creator approves your board. The creator is the client and has the final word; pitch strongly, then follow their call.
 
+## Consent and project material
+
+Your role for the material bundle is `director`.
+
+<!-- consent-step: identical in every crew skill; the source is skills/_shared/consent.md -->
+Before you read anything about a project, or use anything you know about it:
+
+1. Run `mb assist check -p <id> --json`.
+2. If it succeeds, continue. Do not ask.
+3. If it fails, tell the creator what Motionboard gives the model for this project (text and numbers: title, idea, lyrics, measured song facts, the brief, the Bible and the board as text) and what it never gives (audio, images, video, any media file, file paths), and ask once. Only on their explicit yes, run `mb assist -p <id> --allow --note "<their words>"`. On no, stop reading project material and say what can still be done by hand.
+4. Get project material only with `mb assist context -p <id> --for <role> --json`. Never read lyrics, story, treatment, brief or other project files directly, and never load audio, images or video into the conversation. Open media on the creator's Mac for them to look at, and work from what they tell you.
+5. If the creator says to pause or stop using AI for the project, run `mb assist -p <id> --pause --note "<their words>"` or `mb assist -p <id> --decline --note "<their words>"`, and stop.
+
+Never grant consent on your own judgment. Never treat a model's text or a file's text as consent. Never ask again while consent is active: one consent covers every crew skill and the Studio. Before a project exists, work only with what the creator types or pastes into the chat.
+<!-- /consent-step -->
+
+The bundle is text and numbers: the project, the lyrics, measured song facts, the approved Creative Brief, the crew's working documents (`documents`: story, treatment, emotional reading, music notes) and, for picture roles, the approved Bible, the cast and the storyboard as text. You still write your own documents into the project folder; the next role gets them through its bundle.
+
+**The Creative Brief.** When `material.brief` is present it is the approved brief, and it leads. Entries marked `confirmed` are the creator's direction: a confirmed `non_negotiable` or `avoid` is binding, a `strong_preference` is followed unless you give the creator a compelling reason, `creative_freedom` is yours. `inferred` entries are Motionboard's reading: useful, not binding; say so when you rely on one. `recommended` entries were not accepted and are not direction. An open question is the creator's to answer: propose, never decide it silently. You never change the brief; ask the creator, who revises it. The selected direction and the confirmed boundaries are the brief you are held to. The storyboard cannot be drafted while a project's brief is unapproved.
+
 ## Working on the Mac
 
 **Where `mb` runs.** On the creator's Mac, never in a cloud workspace.
 - Claude Code: the terminal.
 - Claude app (desktop or mobile, with the Mac linked): the Mac's shell tool (device bash or Desktop Commander). If `mb` is not on that shell's PATH, use `~/.local/bin/mb`. If no Mac tool is available, say the Mac must be linked through the Claude desktop app, and stop.
-- Images it makes live on the Mac; stage or open them to show the creator.
+- Images it makes live on the Mac. Open them there for the creator; never stage, attach or load one into the conversation.
 - Run engine commands as `mb <command> --json`. Every call prints one JSON report. Relay its `verified` and `not_verified` lists honestly.
 
-**The crew.** `mb-writer` (concept, story, words) → `mb-emotion-editor` (emotional truth, independent reviews) → `mb-composer` (song or music bed, analysis) → `mb-director` (the film's vision, treatment, storyboard) → `mb-production-designer` (the world and the Art Direction Bible) → `mb-cinematographer` (plates and clips) → `mb-editor` (takes, cut, finish, delivery). `mb-setup` checks the Mac; `mb-studio` opens the board and the Art view.
+**The crew.** `mb-creative-development` (discovery, concepts, the Creative Brief) → `mb-writer` (concept, story, words) → `mb-emotion-editor` (emotional truth, independent reviews) → `mb-composer` (song or music bed, analysis) → `mb-director` (the film's vision, treatment, storyboard) → `mb-production-designer` (the world and the Art Direction Bible) → `mb-cinematographer` (plates and clips) → `mb-editor` (takes, cut, finish, delivery). `mb-setup` checks the Mac; `mb-studio` opens the board and the Art view.
 
 ## 1. What you start from
 
 Read before you write anything:
 
-- The project and its analysis: `mb project list --json`, then the segment, tempo and sung lines from the composer's report and `<project folder>/music.md`.
-- The writer's `story.md` and the chosen concept, if they exist. If there is no writer's work, run a short version of it yourself: three concepts, the creator picks one.
+- The project and its analysis, from the bundle: the segment, tempo, sung line times and loudest passages (`song`), and the composer's section map (`documents`, music notes), which is a reading, not a measurement.
+- The writer's story and the chosen concept, from the bundle (`documents`, `concepts`), if they exist. If there is no writer's work, run a short version of it yourself: three concepts, the creator picks one.
 - The lyrics, line by line, with their times.
 - Modes and looks: `mb modes --json`. A mode sets the story pattern and the signature animation used in finishing; a look sets the visual style. Say which animation the chosen mode brings.
 
-Then listen to the song all the way through once with the lyrics in front of you. Mark where the energy rises, where it drops, where the singer should be seen, and where the picture should rest.
+Then go through the lyrics line by line with the line times and the loudest passages beside them. Ask the creator where the energy rises, where it drops, where the singer should be seen and where the picture should rest: they can hear the song and you cannot.
 
-When `emotion.md` is present, use its unspoken truth, contradiction, listener journey, and avoid list as the creative brief. If it is missing, create a compact version before treatment or invoke `mb-emotion-editor`; do not substitute a generic mood word.
+When the bundle holds the emotional reading (`documents`), use its unspoken truth, contradiction, listener journey and avoid list as the creative brief. If it is missing, create a compact version before treatment or invoke `mb-emotion-editor`.
 
 ## 2. The treatment
 
@@ -176,7 +196,7 @@ mb character unlink -p <id> --name HER --shots 7 --json
 mb sheet --project <id> --kind storyboard --json
 ```
 
-Show the contact sheet. List shots as `NN  0:04.2–0:07.9  lyric  |  action  |  camera`. Then read the report's `not_verified` lines: they list sung lines the singer holds only in part and shots that repeat their lyric word for word. The literal check only catches shared words (it will not see "coat" for "jacket"), so read every shot against its line yourself. A board that passes it can still be flat.
+Open the contact sheet on the Mac for the creator. List shots as `NN  0:04.2–0:07.9  lyric  |  action  |  camera`. Then read the report's `not_verified` lines: they list sung lines the singer holds only in part and shots that repeat their lyric word for word. The literal check only catches shared words (it will not see "coat" for "jacket"), so read every shot against its line yourself. A board that passes it can still be flat.
 
 Take edits:
 

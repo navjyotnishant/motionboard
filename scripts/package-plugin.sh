@@ -8,6 +8,7 @@ STAGE=$(mktemp -d)
 mkdir -p "$STAGE/.claude-plugin" dist
 cp .claude-plugin/plugin.json "$STAGE/.claude-plugin/"
 cp -R skills "$STAGE/"
+rm -rf "$STAGE/skills/_shared"   # the source of the shared consent step; every skill carries its text
 cp packaging/app-plugin-README.md "$STAGE/README.md"
 rm -f dist/motionboard.plugin
 (cd "$STAGE" && zip -qr - . -x "*.DS_Store") > dist/motionboard.plugin
