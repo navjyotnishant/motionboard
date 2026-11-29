@@ -140,3 +140,12 @@ export const assistActive = (a: AssistState | null | undefined) => !!a && a.stat
 export const statusLabel = (v: { status: string; version: number } | null | undefined) =>
   !v ? "No brief" : v.status === "draft" ? `Draft v${v.version}` : v.status === "in_review" ? `Awaiting your review v${v.version}`
     : v.status === "approved" ? `Approved v${v.version}` : `Superseded v${v.version}`;
+
+const VERDICT_WORDS: Record<string, string> = { ready: "Ready", revise: "Needs revision", blocked: "Blocked" };
+const CRITIQUE_STAGE_WORDS: Record<string, string> = { concept: "Concept", art_direction: "Art direction", plate: "Plates",
+  rough_cut: "Rough cut", brief: "Brief" };
+/** A challenge's heading in words, e.g. "Blocked · Concept", not the raw "blocked · concept". */
+export function challengeLabel(verdict: string, stage: string): string {
+  const word = (s: string) => (s ? s[0].toUpperCase() + s.slice(1).replace(/_/g, " ") : s);
+  return `${VERDICT_WORDS[verdict] ?? word(verdict)} · ${CRITIQUE_STAGE_WORDS[stage] ?? word(stage)}`;
+}

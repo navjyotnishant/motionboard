@@ -1,6 +1,6 @@
 // T054: the brief's view model, and the bridge actions for the brief, consent and concepts.
 import { describe, expect, it } from "vitest";
-import { allEntries, approvalBlocks, arcLayout, assistActive, changeLines, entriesOf, grouped, openQuestions,
+import { allEntries, approvalBlocks, arcLayout, assistActive, challengeLabel, changeLines, entriesOf, grouped, openQuestions,
   PROVENANCE, SECTIONS, statusLabel, textOf, unconfirmed, type Body, type Entry } from "@/lib/brief";
 import { ACTION_NAMES, build, MbBridgeError } from "@/lib/mb";
 
@@ -156,5 +156,16 @@ describe("bridge actions for the brief", () => {
     expect(() => build("brief_ingest", { project: P })).toThrow(MbBridgeError); // the model path is not a click
     expect(() => build("brief_turn", { project: P, text: "x" })).toThrow(MbBridgeError);
     expect(ACTION_NAMES.filter((a) => /ingest|prompt/.test(a))).toEqual([]);
+  });
+});
+
+describe("challengeLabel", () => {
+  it("names the verdict and stage in words", () => {
+    expect(challengeLabel("blocked", "concept")).toBe("Blocked · Concept");
+    expect(challengeLabel("revise", "art_direction")).toBe("Needs revision · Art direction");
+    expect(challengeLabel("ready", "rough_cut")).toBe("Ready · Rough cut");
+  });
+  it("falls back to a capitalised word for an unknown value", () => {
+    expect(challengeLabel("held", "new_stage")).toBe("Held · New stage");
   });
 });

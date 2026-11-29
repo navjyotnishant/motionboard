@@ -56,6 +56,10 @@ def test_render_stop_resume(ready):
     for r in first + second:
         assert r["probe"]["width"] == 576 and r["probe"]["height"] == 1024
         assert not r["problems"]
+    # Stub runs load no model, so they must not teach the fit check a peak (it would refuse later stub shots).
+    conn = open_db()
+    assert conn.execute("SELECT COUNT(*) FROM fit_sample WHERE backend = 'stub'").fetchone()[0] == 0
+    conn.close()
 
 
 def test_fit_refusal_marks_shot_failed_with_suggestion(ready):

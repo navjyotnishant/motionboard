@@ -13,6 +13,9 @@ class StubBackend:
     license_url = "https://github.com/navjyotnishant/motionboard/blob/main/LICENSE"
     min_frames = 1
     sizes = {"9:16": (576, 1024), "16:9": (1024, 576)}
+    # A stub run loads no model, so the memory measured around it is only what the rest of the machine did.
+    # Recording it would teach the fit check a false peak and make later stub shots "not fit".
+    learns_fit = False
 
     def frame_rule(self, frames: int) -> int:
         return max(1, frames)
