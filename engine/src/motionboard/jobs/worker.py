@@ -148,8 +148,9 @@ def run_job(conn: sqlite3.Connection, job: dict, sampler=monitor.sample, start_t
     cut = checks.clip_problem(out)
     if cut:
         problems.append(cut)
-    record_fit_sample(conn, backend.name, s["mode"], s["width"], s["height"], s["frames"], outcome,
-                      monitor.total_gb())
+    if getattr(backend, "learns_fit", True):
+        record_fit_sample(conn, backend.name, s["mode"], s["width"], s["height"], s["frames"], outcome,
+                          monitor.total_gb())
     previews = proxy.make(out)
     if shot:
         # A first clip is put in use. A further take is only added: the creator compares takes and picks one,
