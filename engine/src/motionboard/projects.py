@@ -69,6 +69,25 @@ def get(conn: sqlite3.Connection, project_id: str) -> dict:
     return p
 
 
+def set_look(conn: sqlite3.Connection, project: dict, look: str, actor: Actor) -> dict:
+    """Change whether the project shows realistic people or a stylized world. The synthetic-people label that
+    delivery metadata carries follows at once: realistic when the project or its visual look is realistic and a
+    shot has a figure."""
+    from motionboard.storyboard import templates
+
+    if look not in LOOKS:
+        raise MbError("INVALID_INPUT", f"look must be one of {', '.join(LOOKS)}")
+    visual = None
+    if project.get("visual_look"):
+        visual = next((lk for lk in templates.list_looks(conn) if lk.slug == project["visual_look"]), None)
+    has_people = bool(conn.execute("SELECT 1 FROM shot WHERE project_id = ? AND has_figure = 1 LIMIT 1",
+                                   (project["id"],)).fetchone())
+    synthetic = bool((look == "realistic" or (visual is not None and visual.realistic)) and has_people)
+    touch(conn, project["id"], actor, look=look, synthetic_people=synthetic)
+    return {"look": look, "previous": project.get("look"), "visual_look": project.get("visual_look"),
+            "synthetic_people": synthetic}
+
+
 def touch(conn: sqlite3.Connection, project_id: str, actor: Actor, **fields) -> None:
     repo.update(conn, "project", project_id, {**fields, "updated_at": repo.now()}, actor)
 

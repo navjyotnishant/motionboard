@@ -57,6 +57,25 @@ def project_new(
     run("mb project new", as_json, go)
 
 
+@project_app.command("set")
+def project_set(project: str = ProjectOpt,
+                look: str = typer.Option(..., "--look", help="stylized or realistic"),
+                as_json: bool = JsonOpt) -> None:
+    """Change the project's look between stylized and realistic people. The synthetic-people label follows."""
+
+    def go(conn, r):
+        p = projects.get(conn, project)
+        r.project = p["id"]
+        r.data = projects.set_look(conn, p, look, ACTOR())
+        r.verified.append(f"look is now {look} (was {r.data['previous']})")
+        r.verified.append("altered or synthetic content label: "
+                          + ("yes, realistic people" if r.data["synthetic_people"] else "no realistic people"))
+        if not r.data["visual_look"]:
+            r.not_verified.append("no storyboard yet: the label is set again when the board is drafted")
+
+    run("mb project set", as_json, go)
+
+
 @project_app.command("list")
 def project_list(as_json: bool = JsonOpt) -> None:
     """List projects, newest first."""

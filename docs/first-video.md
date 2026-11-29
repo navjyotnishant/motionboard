@@ -50,6 +50,8 @@ mb analyze -p <id> --start 42 --end 107     # or the segment you choose
 mb analyze -p <id> --start 0 --end 223.2    # or the full song
 ```
 
+`--look stylized` is for a made world (origami, cosmic); `--look realistic` is for realistic people, and their videos are labelled as altered or synthetic content. Change it later with `mb project set -p <id> --look stylized|realistic`; the label follows.
+
 `analyze` cuts the segment on a beat and measures tempo, beats, loudness and sung lines. Lines are matched to the voice with local Whisper when it is installed, and only spread on the beat grid when it is not; the report says which. Check the tempo against what you hear (half or double tempo errors happen).
 
 ## 4. Director: treatment and storyboard
