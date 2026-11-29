@@ -72,6 +72,26 @@ def test_the_disclosure_names_every_kind_of_path_scrub_removes():
         "a typed credential is not detected, which is why the caution exists"
 
 
+# Each host the disclosure names, with an example of it scrub() removes. Every named host has its own example, and
+# every example is checked on its own.
+HOSTS = {
+    "localhost": (("http://localhost:4317/p", "localhost"), ("localhost:4317/p", "localhost")),
+    "127.x": (("http://127.0.0.1:4399/x", "127.0.0.1"), ("127.1.2.3:8000/y", "127.1.2.3")),
+    "0.0.0.0": (("http://0.0.0.0:8080/z", "0.0.0.0"), ("0.0.0.0:8080/z", "0.0.0.0")),
+    "[::1]": (("http://[::1]:3000/x", "[::1]"), ("[::1]:3000/x", "[::1]")),
+    "*.local": (("http://studio.local/board", "studio.local"), ("studio.local/board", "studio.local")),
+}
+
+
+def test_every_host_the_disclosure_names_is_removed_on_its_own():
+    named = re.search(r"\(([^)]*)\), with or without http://", FILTERED).group(1).split(", ")
+    assert named == list(HOSTS), "the disclosure's hosts and the tested hosts are the same list"
+    for host, examples in HOSTS.items():
+        for text, literal in examples:
+            out = scrub(f"see {text} now", PROJECT)
+            assert literal not in out and assist.REMOVED in out, (host, text, out)
+
+
 def _reported(out) -> str:
     return " ".join(out.get("verified", []) + out.get("not_verified", []))
 

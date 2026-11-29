@@ -20,7 +20,7 @@ Every crew skill that reads project material or does AI-assisted creative work b
 
 1. Run `mb assist check -p <id> --json`.
 2. If it succeeds, continue. Do not ask.
-3. If it fails, tell the creator what Motionboard gives the model for this project (text and numbers) and what it never gives (audio, images, media, file paths), and ask once. Only on their explicit yes, run `mb assist -p <id> --allow --note "<their words>"`. On no, stop reading project material and say what can still be done by hand.
+3. If it fails, tell the creator what Motionboard gives the model for this project (text and numbers) and what it never gives (audio, images, video or any other media file). Say that local file paths are filtered out of the text where they can be recognised, though a bare file name or a relative folder with no file name may be sent as written, and that anything they type is sent as written, so they should keep passwords, API keys and tokens out of it; then ask once. Only on their explicit yes, run `mb assist -p <id> --allow --note "<their words>"`. On no, stop reading project material and say what can still be done by hand.
 4. Get material only with `mb assist context -p <id> --for <role>`. Never read lyrics, story, treatment, brief or other project files directly, and never load audio, images or video into the conversation. Open media on the creator's Mac for them to look at.
 5. If the creator says to pause or stop using AI for the project, run `--pause` or `--decline` with their words and stop.
 

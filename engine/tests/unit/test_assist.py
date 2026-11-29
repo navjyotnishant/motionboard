@@ -1,6 +1,8 @@
 """One consent state for every entry point (FR-042 to FR-045, FR-050 to FR-054; SC-010, SC-012, SC-015, SC-016,
 SC-018). Without it every command that hands project material or a prompt to an AI workflow refuses, from chat as
-from the Studio. No model output can grant it. Nothing given to a model holds a file path or media."""
+from the Studio. No model output can grant it. Nothing given to a model holds media, and the local paths these tests
+plant (the project folder, the home folder, absolute paths) are filtered out; the filter's limits are in
+test_consent_disclosure.py."""
 
 import base64
 import json

@@ -1,6 +1,8 @@
-"""Local paths never reach a model or a crew bundle (post-merge review, issue 1). scrub() removed only the exact
-project folder, song path and home folder; any other local path in a note, the lyrics or a crew document went
-through. These tests pin what is removed and, as much, what is kept."""
+"""Recognisable local paths are filtered out of what is given to a model or a crew bundle (post-merge review, issue 1).
+scrub() removed only the exact project folder, song path and home folder; any other local path in a note, the lyrics
+or a crew document went through. These tests pin what is removed and, as much, what is kept. The filter is not a
+guarantee: a bare file name or a relative folder with no file name reads like ordinary words and is left as written
+(see assist.LIMITS and the tests below that keep them)."""
 
 import json
 from pathlib import Path
@@ -35,7 +37,8 @@ HOME = str(Path.home())
     (r"share \\studio-nas\music\take.wav", r"\\studio-nas"),
     ("preview at http://localhost:4317/p/01ABC?session=secret-token", "localhost"),
     ("preview at http://127.0.0.1:4399/api/media?path=x", "127.0.0.1"),
-    ("http://[::1]:3000/x and http://studio.local/board", "studio.local"),
+    ("http://[::1]:3000/x", "[::1]"),
+    ("http://studio.local/board", "studio.local"),
     ("open localhost:4317/p/x?session=t", "session=t"),
     ("or 127.0.0.1:4399/api/media", "127.0.0.1"),
     ("the board is at studio.local/board", "studio.local"),
@@ -51,6 +54,31 @@ HOME = str(Path.home())
 def test_local_paths_are_removed(text, leaked):
     out = scrub(text, PROJECT)
     assert leaked not in out, out
+    assert REMOVED in out
+
+
+# Every host the disclosure names, one at a time, with and without http://, so no host passes on another's assertion.
+@pytest.mark.parametrize("text, host", [
+    ("preview at http://localhost:4317/p/1", "localhost"),
+    ("preview at localhost:4317/p/1", "localhost"),
+    ("just localhost", "localhost"),
+    ("preview at http://127.0.0.1:4399/x", "127.0.0.1"),
+    ("preview at 127.0.0.1:4399/x", "127.0.0.1"),
+    ("preview at http://127.1.2.3:8000/y", "127.1.2.3"),
+    ("preview at 127.1.2.3:8000/y", "127.1.2.3"),
+    ("served on http://0.0.0.0:8080/z", "0.0.0.0"),
+    ("served on 0.0.0.0:8080/z", "0.0.0.0"),
+    ("bound to 0.0.0.0", "0.0.0.0"),
+    ("served on http://[::1]:3000/x", "[::1]"),
+    ("served on [::1]:3000/x", "[::1]"),
+    ("the board at http://studio.local/board", "studio.local"),
+    ("the board at studio.local/board", "studio.local"),
+    ("the Studio on my-mac.local:4317/p/1", "my-mac.local"),
+    ("just ping macbook-pro.local", "macbook-pro.local"),
+])
+def test_each_local_host_is_removed_on_its_own(text, host):
+    out = scrub(text, PROJECT)
+    assert host not in out, out
     assert REMOVED in out
 
 

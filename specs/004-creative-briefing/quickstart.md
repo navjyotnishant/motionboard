@@ -64,7 +64,7 @@ In the Studio, Template behaves as before. Quick Start gives the same three conc
 mb assist check -p $P                       # fails: CONSENT_REQUIRED, with what would be given
 mb assist context -p $P --for director      # refused the same way
 mb assist -p $P --allow --note "yes, use AI on this project"   # only on the creator's words; recorded as chat
-mb assist context -p $P --for director      # text-only bundle; no path, no media
+mb assist context -p $P --for director      # text-only bundle; no media, recognisable paths filtered
 mb assist -p $P --pause --note "hold off for now"
 ```
 
