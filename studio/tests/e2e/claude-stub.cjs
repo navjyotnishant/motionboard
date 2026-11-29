@@ -38,6 +38,9 @@ function kindOf(p) {
   if (/\nCHALLENGE /.test(p)) return "challenge";
   if (/Combine these directions|alternative/i.test(p) && /"took"/.test(p) && !/Leave "took" out/.test(p)) return "combine";
   if (/Write at least three directions/.test(p)) return "concepts";
+  if (/asked for help with one field/.test(p)) return "suggest_field";
+  if (/asked for help with the idea/.test(p)) return "suggest_idea";
+  if (/asked for a proposed emotional/.test(p)) return "suggest_emotion";
   return "discover";
 }
 
@@ -73,6 +76,24 @@ function reply(p) {
       direction("Stub Static", "experimental", "radio static", "words dissolve into noise")],
     recommendation: { concept: 1, summary: "The room is the most direct.", criteria: { originality: "plain but honest",
       emotional_impact: "high", storytelling: "one clear line", feasibility: "one location" } } };
+  }
+  if (kind === "suggest_field") {
+    const field = (p.match(/^Section: (.*)$/m) || [])[1] || "?";
+    const draft = (p.match(/<<<CREATOR DRAFT\n([\s\S]*?)\nCREATOR DRAFT>>>/) || [])[1];
+    const n = fs.readFileSync(path.join(HERE, "calls.log"), "utf8").trim().split("\n").length;
+    return { text: draft ? `Sharper: ${draft} (call ${n})` : `Stub suggestion for ${field} (call ${n})`, reasoning: "the bridge turns the song" };
+  }
+  if (kind === "suggest_idea") {
+    const original = (p.match(/<<<CREATOR IDEA\n([\s\S]*?)\nCREATOR IDEA>>>/) || [])[1] || "";
+    return { idea: original ? `${original}, until the night he stops waiting` : "Stub idea: a light left on, then turned off",
+      kept: original ? "the light left on" : "nothing yet", changed: "the turn at the end", reasoning: "the last chorus" };
+  }
+  if (kind === "suggest_emotion") {
+    return { start: "comfort in being needed", stages: [
+      { label: "devotion", change: "he keeps the door open", from: 0, to: 3, peak: false },
+      { label: "clarity", change: "he names what it was", from: 3, to: 7, peak: true },
+      { label: "release", change: "he stops waiting", from: 7, to: 9999, peak: false }],
+    resolution: { type: "resolved", text: "he lets it go" }, aftertaste: "quiet self-respect", reasoning: "the bridge" };
   }
   const turn = (p.match(/CREATOR MESSAGE \(turn (\d+)/) || [])[1] || "0";
   let askable = [];

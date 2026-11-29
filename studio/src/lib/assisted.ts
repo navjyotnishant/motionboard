@@ -59,3 +59,22 @@ export async function assisted(promptArgs: string[], ingestArgs: (prompt: Report
   return failure(502, "BAD_ANSWER", `Claude's answer was not usable: ${last?.error?.message || ""}`.trim(),
     { hint: last?.error?.hint });
 }
+
+/**
+ * A preview the creator asked for (a field suggestion, an enhanced idea, a proposed emotional arc): prompt, one
+ * restricted call, the engine's check of the reply. Nothing is stored, so there is no ingest and no retry: one
+ * click is one model call, and an unusable answer is reported as BAD_ANSWER for the creator to regenerate.
+ */
+export async function previewed(args: string[]): Promise<Response> {
+  const prompt = await runMb(args);
+  if (!prompt.ok) return engineRefusal(prompt);
+  const answer = await askClaude(String(prompt.data.prompt));
+  if (!answer.ok) return failure(HTTP_STATUS[answer.code], answer.code, answer.message);
+  const checked = await withReplyFile(answer.text, (file) => runMb([...args, "--reply", file]));
+  if (checked.ok) return NextResponse.json({ ok: true, suggestion: checked.data, prompt: String(prompt.data.prompt),
+    not_verified: checked.not_verified });
+  if (checked.error?.code === "INVALID_INPUT") {
+    return failure(502, "BAD_ANSWER", `Claude's answer was not usable: ${checked.error.message}`, { hint: checked.error.hint });
+  }
+  return engineRefusal(checked);
+}
