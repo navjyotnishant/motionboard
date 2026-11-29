@@ -5,7 +5,8 @@ every entry point: the Studio's discovery and Quick Start, the command line, and
 writes it, and only `mb assist` calls `change`: no prompt, reply or other command can grant consent.
 
 `require` is the single check every gated command uses. `context` is the only way a skill obtains project
-material: text and numbers, no media and no local file path.
+material: text and numbers, never a media file. Local paths in that text are filtered by `scrub()` wherever they can
+be recognised; that is a filter, not a guarantee, and `disclosure()` says exactly what it does and does not catch.
 """
 
 import json
@@ -42,12 +43,23 @@ _MANIFEST = (
     ("Reference images, plates, clips, any media file", (), "never"),
 )
 
-# Not guarantees, so kept apart from "never": what is filtered out of the text that is sent, and what cannot be.
-FILTERED = ("Local file paths are removed from the text wherever they can be recognised: the project folder, the song "
-            "file and your home folder; absolute and ~/ paths; file: links; links to this Mac or your local network "
-            "(localhost, 127.0.0.1, *.local); and relative paths that end in a file name. A bare file name "
-            "(lyrics-v2.txt) or a relative folder with no file name (plates/inbox) can read like ordinary words, so it "
-            "may be sent as written.")
+# Not guarantees, so kept apart from "never": what is filtered out of the text that is sent, what the filter cannot
+# catch, and what the creator must keep out. SCRUB_RULES names every kind of path scrub() removes, one entry per
+# rule below; FILTERED is built from it, so the disclosure cannot describe a rule the code does not have.
+SCRUB_RULES = (
+    ("known", "the project folder, the song file and your home folder, wherever they appear"),
+    ("file_uri", "file: links"),
+    ("local_host", "links to this Mac or your local network (localhost, 127.x, 0.0.0.0, [::1], *.local), with or "
+                   "without http://"),
+    ("windows", "Windows drive and network paths (C:\\..., \\\\server\\share)"),
+    ("home_relative", "home, current and parent folder paths (~/..., ./..., ../...)"),
+    ("absolute", "absolute Unix paths (/Volumes/..., /opt/...)"),
+    ("relative_file", "relative paths that end in a file name (notes/draft.txt)"),
+)
+FILTERED = ("Local paths are removed from the text wherever they can be recognised: "
+            + "; ".join(d for _, d in SCRUB_RULES) + ". Web links (https://..., navaan.online/...) are kept.")
+LIMITS = ("This is a filter, not a guarantee: a bare file name (lyrics-v2.txt) or a relative folder with no file name "
+          "(plates/inbox) can read like ordinary words, so it may be sent as written.")
 CAUTION = ("Text you write is sent as you wrote it. Motionboard never adds its own keys or session token to a call, "
            "but it does not look for passwords, API keys or tokens in lyrics, notes or other fields: do not put "
            "them there.")
@@ -60,8 +72,17 @@ def manifest(kind: str) -> list[dict]:
 
 
 def disclosure() -> dict:
-    """What is filtered from the text that is sent, and what the creator must keep out of it themselves."""
-    return {"filtered": FILTERED, "caution": CAUTION}
+    """The canonical privacy disclosure: what is never sent (guaranteed), what is filtered from the text that is
+    sent, what the filter cannot catch, and what the creator must keep out of their text themselves."""
+    return {"never": [c for c, _, note in _MANIFEST if note == "never"], "filtered": FILTERED, "limits": LIMITS,
+            "caution": CAUTION}
+
+
+def disclosure_line() -> str:
+    """The same disclosure in one line, for command-line reports."""
+    return ("never sent: " + "; ".join(disclosure()["never"]).lower() + ". Local paths are filtered where they can "
+            "be recognised, not guaranteed: a bare file name or a relative folder with no file name may remain. Text "
+            "is sent as written and typed passwords, API keys or tokens are not detected")
 
 
 def sends(kind: str) -> dict:

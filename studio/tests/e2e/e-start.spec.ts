@@ -35,7 +35,9 @@ test("start: brief first, Quick Start under consent, template unchanged", async 
     "Reference images, plates, clips, any media file"]);
   await expect(quick.locator("[data-manifest] [data-never]")).not.toContainText(/key|token|path/i);
   await expect(quick.locator("[data-manifest] [data-filtered]")).toContainText("wherever they can be recognised");
-  await expect(quick.locator("[data-manifest] [data-filtered]")).toContainText("may be sent as written");
+  await expect(quick.locator("[data-manifest] [data-filtered]")).toContainText("Windows drive and network paths");
+  await expect(quick.locator("[data-manifest] [data-limits]")).toContainText("not a guarantee");
+  await expect(quick.locator("[data-manifest] [data-limits]")).toContainText("may be sent as written");
   await expect(quick.locator("[data-manifest] [data-caution]")).toContainText("does not look for passwords, API keys or tokens");
   const go = quick.getByRole("button", { name: "Brainstorm three concepts" });
   await expect(go).toBeDisabled();

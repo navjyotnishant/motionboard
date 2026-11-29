@@ -1,6 +1,7 @@
 """Prompts for assisted calls (research R5). The engine writes the prompt and the reply shape; the surface only
 carries them to the model and back. Every builder here checks consent first, writes nothing, and returns text and
-numbers only: no audio, no image, no media and no local file path (FR-042 to FR-044).
+numbers only, never a media file; local paths in the text are filtered by assist.scrub() where they can be
+recognised (assist.disclosure() says what that does and does not catch) (FR-042 to FR-044).
 """
 
 import json

@@ -17,7 +17,6 @@ assist_app = typer.Typer(help="Consent for AI-assisted work on a project (one st
 app.add_typer(assist_app, name="assist")
 
 ProjectOpt = typer.Option(..., "--project", "-p", help="Project id (or its last characters)")
-NEVER = "no audio, image, media file or local file path is ever given to a model"
 
 
 @assist_app.callback()
@@ -51,7 +50,8 @@ def assist_main(ctx: typer.Context,
         r.verified.append("AI assistance is active for this project: one consent covers the Studio, the command "
                           "line and the chat skills" if st["active"] else "AI assistance is not active; everything "
                           "can still be written by hand")
-        r.not_verified.append(NEVER + "; that is enforced by the engine's prompts and bundles, not by this setting")
+        r.not_verified.append(assist.disclosure_line()
+                              + " (the engine's prompts and bundles do this, not this setting)")
 
     run("mb assist", as_json, go)
 
@@ -81,7 +81,7 @@ def assist_context(project: str = ProjectOpt,
         r.project = p["id"]
         r.data = assist.context(conn, p, role)
         r.verified.append("consent is active; the bundle holds text and numbers only")
-        r.not_verified.append(NEVER + ". Open media on the creator's Mac for them to look at")
+        r.not_verified.append(assist.disclosure_line() + ". Open media on the creator's Mac for them to look at")
         if r.data["material"].get("brief") is None:
             r.not_verified.append("no approved creative brief: " + r.data["material"].get(
                 "brief_note", "this project has none"))

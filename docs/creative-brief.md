@@ -84,7 +84,9 @@ mb assist -p <id> --pause | --resume | --decline
 
 **What is sent:** text and numbers only. Title, idea, format, lyrics, measured song facts (tempo, line times, loudest passages), your reference notes, the brief, and for crew skills the Bible and the board as text. **What is never sent:** audio, images, video or any other media file. No prompt or bundle reads one.
 
-**What is filtered:** local paths are removed from the text wherever they can be recognised: the project folder, the song file and your home folder; absolute paths (`/Volumes/...`, `/tmp/...`, `C:\...`); `~/`, `./` and `../` paths; `file:` links; links to this Mac or your local network (`localhost`, `127.0.0.1`, `studio.local`), with or without `http://`; and relative paths that end in a file name (`plates/shot-01.png`). Web links (`https://...`, `navaan.online/...`) are kept. This is a filter, not a guarantee: a bare file name (`lyrics-v2.txt`) or a relative folder with no file name (`plates/inbox`) reads like ordinary words and may be sent as written.
+**What is filtered:** local paths are removed from the text wherever they can be recognised: the project folder, the song file and your home folder, wherever they appear; `file:` links; links to this Mac or your local network (`localhost`, `127.x`, `0.0.0.0`, `[::1]`, `*.local` such as `studio.local`), with or without `http://`; Windows drive and network paths (`C:\...`, `\\server\share`); home, current and parent folder paths (`~/...`, `./...`, `../...`); absolute Unix paths (`/Volumes/...`, `/opt/...`); and relative paths that end in a file name (`notes/draft.txt`). Web links (`https://...`, `navaan.online/...`) are kept.
+
+**What the filter cannot catch:** it is a filter, not a guarantee. A bare file name (`lyrics-v2.txt`) or a relative folder with no file name (`plates/inbox`) reads like ordinary words and may be sent as written.
 
 **What you must keep out:** text you write (lyrics, notes, ideas, brief entries) is sent as you wrote it. Motionboard never adds its own keys or session token to a call, but it does not look for passwords, API keys or tokens in what you type, so do not put them there.
 

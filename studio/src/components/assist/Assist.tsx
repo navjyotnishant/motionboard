@@ -12,6 +12,7 @@ export type AssistInfo = {
   sends: { content: string; sent: boolean; note?: string }[];
   never: string[];
   filtered: string;
+  limits: string;
   caution: string;
   prompt: string | null;
   claude: { ok: boolean; code?: string; message?: string; version?: string };
@@ -61,6 +62,7 @@ function Manifest({ info }: { info: AssistInfo }) {
       <div data-filtered className="text-[12px] md:col-span-2">
         <div className="mb-1 font-medium text-fg">Filtered from your text, where it can be recognised</div>
         <p className="text-fg2">{info.filtered}</p>
+        <p data-limits className="mt-1 text-fg2">{info.limits}</p>
       </div>
       <div data-caution className="text-[12px] md:col-span-2">
         <div className="mb-1 font-medium text-fg">Keep out of your text</div>

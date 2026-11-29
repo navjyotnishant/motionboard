@@ -6,7 +6,7 @@ import { connection, NextResponse } from "next/server";
 import { z } from "zod";
 import { engineRefusal, failure } from "@/lib/assisted";
 import { claudeReady } from "@/lib/claude";
-import { disclose, type Sends } from "@/lib/disclosure";
+import { disclose, type Disclosure, type Sends } from "@/lib/disclosure";
 import { runMb } from "@/lib/mb";
 
 const Query = z.object({
@@ -26,7 +26,7 @@ export async function GET(req: Request) {
   // The manifest is the engine's, per kind of call. Quick Start has its own: `mb concepts prompt` returns it
   // whether it refuses (no consent) or succeeds, and writes nothing either way.
   let sends = status.data.sends as Sends;
-  let disclosure = status.data.disclosure as { filtered: string; caution: string } | undefined;
+  let disclosure = status.data.disclosure as Disclosure | undefined;
   let text: string | null = null;
   if (kind === "quick_start") {
     const made = await runMb(["concepts", "prompt", "-p", p]);

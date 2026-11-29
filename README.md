@@ -123,7 +123,7 @@ Gates keep you in charge: you approve the **storyboard**, the **plates** and the
 
 Before the world is designed, a film can have a **creative brief**: its intention, who it is for, the emotional journey, its boundaries and what is still open. You write it, or talk it through with your own Claude, which proposes and never decides: every entry says whether you confirmed it, it is Claude's reading, or a suggestion you have not answered. From the brief, Claude explores at least three distinct directions; you select one. The production designer's starter for the Bible is filled only from what you confirmed.
 
-Nothing from a project goes to a model until you allow it for that project, once, for the Studio, the command line and chat alike. Only text and numbers are sent, never audio, images or other media. Recognisable local file paths are filtered out (a bare file name or a relative folder with no file name may not be), and anything you type is sent as written, so keep passwords and keys out of it. Every call runs with no tools. Guide: [docs/creative-brief.md](docs/creative-brief.md).
+Nothing from a project goes to a model until you allow it for that project, once, for the Studio, the command line and chat alike. Only text and numbers are sent, never audio, images or other media. Recognisable local paths are filtered out of the text, which is not a guarantee: a bare file name or a relative folder with no file name may remain. Anything you type is sent as written, so keep passwords and keys out of it. Every call runs with no tools. Guide: [docs/creative-brief.md](docs/creative-brief.md).
 
 ### Art direction: one film, one world
 
