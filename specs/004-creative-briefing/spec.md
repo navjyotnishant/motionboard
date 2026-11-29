@@ -195,6 +195,38 @@ The approved brief is readable by every role: writer, composer, emotional editor
 
 ---
 
+### User Story 9 - Ask for help on one field, the idea or the arc (Priority: P2) *(added 2026-11-29)*
+
+Once the song and lyrics are in and the creator has allowed Claude for the project, they can ask for a suggestion
+right where they are writing, instead of writing every section by hand or going through the conversation. The
+suggestion is theirs to edit, use, regenerate or discard; nothing is saved until they save it.
+
+**Why this priority**: it removes the blank-page cost of the brief without taking a decision away from the creator.
+
+**Independent Test**: on a project with an analysed song and consent, ask for a suggestion in each supported field,
+for the idea and for the emotional architecture; check that each is specific to the song, that nothing is stored
+until the creator saves, and that a failure leaves their text as it was.
+
+**Acceptance Scenarios**:
+
+1. **Given** consent is active, **When** the creator clicks AI suggest beside the Audience field with aspect "who",
+   **Then** one model call is made with that section and aspect, and the suggestion appears as a temporary,
+   editable proposal; the brief is unchanged until they choose Add as mine.
+2. **Given** the creator has typed a draft in a field, **When** they ask, **Then** the suggestion improves their
+   draft, and their draft stays in the field unless they choose to replace it.
+3. **Given** the project has an idea, **When** the creator clicks Enhance idea, **Then** they see their idea beside
+   an enhanced version that keeps its intent, can edit the enhanced version, and choose Use enhanced idea, Keep
+   original or Regenerate; the idea changes only when they save it, in the project and in the brief together.
+4. **Given** the brief is approved, **When** the creator saves a new idea, **Then** a revision opens and the approved
+   version keeps its idea.
+5. **Given** the creator asks for an emotional arc, **Then** they see ordered stages with one peak, a resolution and
+   an aftertaste, with any times labelled as a reading, not measured; they can load it into the arc editor, change
+   anything, and it is stored only when they save it as theirs.
+6. **Given** consent is declined or paused, or the Claude command is unavailable, **Then** every suggestion action
+   is disabled with the reason, and the server refuses a request sent anyway.
+7. **Given** a call fails, times out or returns an unusable answer, **Then** the creator sees what failed and their
+   text and the brief are exactly as before.
+
 ### Edge Cases
 
 - No song yet (a promo, or lyrics still to be written): the brief works from the idea; song facts are shown as not available.
@@ -302,6 +334,14 @@ The approved brief is readable by every role: writer, composer, emotional editor
 - **FR-052**: A skill MUST check the project's consent before it reads project files or uses project context, and MUST obtain project material only through the engine's consent-gated command, which refuses without consent. One active consent covers every supported workflow for that project until it is paused or withdrawn; while it is active the creator is not asked again.
 - **FR-053**: Consent MAY be granted, paused or withdrawn in chat by the creator's explicit instruction, and is then recorded with chat as its source together with the creator's words. Model output MUST never grant consent: no reply, proposal or stored model text can change the consent state.
 - **FR-054**: The content limits of FR-044 MUST apply at every entry point. In chat, a skill gives the model text and numbers only: it does not load audio, images, video or other media into the conversation, and the material bundle the engine provides is filtered as FR-044 says (no media; recognisable local paths removed, with the same stated limits) and carries the same disclosure. Media is shown to the creator by opening it on their Mac. *(Clarified 2026-11-28: an earlier wording said the bundle contains no local file path.)*
+- **FR-055** *(2026-11-29)*: The creator MUST be able to ask for a suggestion for one brief field (creative intention, audience and experience, central metaphor and visual opportunities, characters and relationships, boundaries, preferences, production, rationale) from beside that field. The section and the selected kind or aspect MUST reach the prompt; the reply cannot change them. When the creator has typed text in the field, the request MUST enhance that text rather than replace its meaning.
+- **FR-056**: The creator MUST be able to edit the project's idea in the brief and ask for an enhanced idea (or a suggested one when there is none). The enhancement MUST keep the creator's intent and MUST be shown beside the original, editable, with Use enhanced idea, Keep original and Regenerate. Saving the idea MUST change the project's idea and the brief's supplied idea together, through an engine creator command; on an approved brief it MUST open a revision.
+- **FR-057**: The creator MUST be able to ask for a proposed emotional architecture (start, ordered stages with what changes, exactly one peak, resolution, aftertaste) built from the lyrics and the measured facts, previewed before it reaches the arc editor. Any stage time MUST be labelled as a reading, never as a measured marker; a time outside the working segment MUST be left out and reported.
+- **FR-058**: A suggestion MUST be a preview: requesting one writes no entry, no version, no conversation turn and no idea. It is kept only by the creator's own save (Add as mine, Save idea, Save as mine), and is then the creator's, like any text they write.
+- **FR-059**: Suggestions MUST follow the shared policy (FR-042 to FR-044, FR-048, FR-050): the engine builds the prompt and checks consent before the call and again when the reply arrives; the call is the single restricted invocation; the prompt holds text and numbers only (lyrics, the creator's text, measured facts, the brief, recent turns, reference notes), with local paths filtered and no media. One creator action MUST make at most one model call; nothing is requested on page load.
+- **FR-060**: A suggestion prompt MUST carry the project title and idea, the format, the lyrics within the existing limit, the measured facts and sung line times of the working segment, the brief's entries (with what is already in the requested section and what the creator rejected there), recent turns and reference notes, and MUST tell the model not to repeat what the brief says, not to turn lyrics into literal pictures, and not to write shots or narrative concepts (concepts stay with FR-024 to FR-027).
+- **FR-061**: A reply that is not valid JSON or does not match the suggestion shape MUST be refused with nothing shown or stored; the creator can regenerate.
+- **FR-062**: The exact prompt of every suggestion MUST be readable before it is sent (from the consent bar's prompt viewer) and after (with the suggestion). Saving a suggestion MUST be checked against the brief version it was made from; a change since then is reported, not saved over, until the creator chooses to save anyway. The idea can be enhanced before a brief exists; field and arc suggestions need a brief.
 
 ### Key Entities
 
@@ -334,6 +374,10 @@ The approved brief is readable by every role: writer, composer, emotional editor
 - **SC-016**: For a project without active consent, every engine command that hands project material or a prompt to an AI workflow refuses, from the Studio and from chat alike, and the same single consent then enables all of them with no second question.
 - **SC-017**: Every crew skill that reads project material contains the shared consent step before its first project read, obtains material only through the gated command, and contains no instruction to read project files directly or to load media into the conversation; a test fails if any skill does not.
 - **SC-018**: No sequence of model replies changes the consent state; a grant made in chat is recorded with chat as its source and the creator's instruction.
+- **SC-019** *(2026-11-29)*: For every supported field, kind and aspect, a suggestion request produces a prompt that names that section, kind and aspect, contains the lyrics and the measured facts when available, contains no media and no filtered local path, and writes nothing.
+- **SC-020**: After any sequence of suggestion requests, regenerations, discards and failures, the stored brief, conversation and idea are identical to before; only the creator's save changes them.
+- **SC-021**: Saving an enhanced idea leaves the project's idea and the brief's supplied idea equal, and on an approved brief the approved version is unchanged.
+- **SC-022**: A suggested emotional architecture that the creator saves passes the same validation as one they write by hand, has exactly one peak, and shows any time as a reading.
 
 ## Assumptions
 

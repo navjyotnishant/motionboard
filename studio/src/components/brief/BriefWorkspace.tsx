@@ -9,7 +9,7 @@ import { TopBar } from "@/components/ui/TopBar";
 import { useToast } from "@/components/ui/Toast";
 import type { Board } from "@/components/board/types";
 import { approvalBlocks, changeLines, openQuestions, statusLabel, unconfirmed, type Changes } from "@/lib/brief";
-import { ConsentPanel, useAssist } from "@/components/assist/Assist";
+import { canAsk, ConsentPanel, useAssist, whyNot } from "@/components/assist/Assist";
 import { BriefDocument } from "./BriefDocument";
 import { Conversation } from "./Conversation";
 import { Concepts } from "./Concepts";
@@ -157,14 +157,14 @@ export function BriefWorkspace({ id }: { id: string }) {
 
       <main className="scroll-thin min-h-0 flex-1 overflow-y-auto p-4">
         <div className="mx-auto max-w-[1400px] space-y-4">
-          <ConsentPanel project={pid} kind="discover" info={info} what="creative discovery" onChange={() => { reloadAssist(); reload(); }} />
+          <ConsentPanel project={pid} kind="discover" info={info} what="creative discovery" briefPrompts onChange={() => { reloadAssist(); reload(); }} />
           {tab === "brief" ? (
             <div className="grid gap-6 lg:grid-cols-2">
               <Conversation board={board} version={b.pending ?? shown} info={info} reload={reload} />
               <div>
                 {!editable && <div className="mb-2 text-[12px] text-fg3">This is the approved version. Edits are made on the revision.</div>}
                 {shown === b.approved && !b.pending && <div className="mb-2 text-[12px] text-fg3">Approved. Any change you make opens a revision; this version stays in force until you approve it.</div>}
-                <BriefDocument board={board} version={shown} editable={editable} reload={reload} />
+                <BriefDocument board={board} version={shown} editable={editable} reload={reload} gate={{ ok: canAsk(info), why: whyNot(info) }} />
               </div>
             </div>
           ) : <Concepts board={board} info={info} reload={reload} focus={focus} />}

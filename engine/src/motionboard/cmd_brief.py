@@ -504,3 +504,76 @@ def brief_ingest(project: str = ProjectOpt, kind: str = typer.Option(..., "--kin
         r.not_verified.append(f"reply by {model_name or 'an unnamed model'}; its quality was not checked. {NOT_FACTS}")
 
     run("mb brief ingest", as_json, go)
+
+
+# --- the creator's idea, and suggestions the creator asks for ---------------------------------------------------
+
+@brief_app.command("idea")
+def brief_idea(project: str = ProjectOpt, text: str = typer.Option(..., "--text", help="The idea, in the creator's "
+               "words (empty clears it)"), if_updated_at: str = StaleOpt, as_json: bool = JsonOpt) -> None:
+    """The creator sets the project's idea. The project and the brief identity change together; an approved brief
+    gets a revision."""
+
+    def go(conn, r):
+        p = projects.get(conn, project)
+        r.project = p["id"]
+        r.data = service.set_idea(conn, p, ACTOR(), text, if_updated_at)
+        r.verified.append("project idea saved" + (f" and copied into brief version {r.data['brief']['version']} "
+                          f"({r.data['brief']['status']})" if r.data["brief"] else "; the project has no brief"))
+        if r.data["brief"]:
+            r.verified.append(f"{service.MD_NAME} regenerated in the project folder")
+
+    run("mb brief idea", as_json, go)
+
+
+SUGGEST_FOR = ("field", "idea", "emotion")
+
+
+@brief_app.command("suggest")
+def brief_suggest(project: str = ProjectOpt,
+                  for_: str = typer.Option(..., "--for", help=", ".join(SUGGEST_FOR)),
+                  section: str = typer.Option(None, "--section", help="field: " + ", ".join(prompts.FIELD_SECTIONS)),
+                  kind: str = typer.Option(None, "--kind", help="field: the entry kind the creator selected"),
+                  aspect: str = typer.Option(None, "--aspect", help="field: the aspect the creator selected"),
+                  draft: str = typer.Option(None, "--draft", help="field or idea: the creator's unsaved text"),
+                  reply: Path = typer.Option(None, "--reply", help="Check this model reply instead of building the "
+                                             "prompt"),
+                  as_json: bool = JsonOpt) -> None:
+    """A suggestion the creator asked for: the prompt for one call, or (with --reply) the checked suggestion.
+    Writes nothing either way. Refuses without consent."""
+
+    def go(conn, r):
+        from motionboard.briefing import preview
+
+        p = projects.get(conn, project)
+        r.project = p["id"]
+        if for_ not in SUGGEST_FOR:
+            raise MbError("INVALID_INPUT", f"--for must be one of {', '.join(SUGGEST_FOR)}")
+        if for_ != "field" and (section or kind or aspect):
+            raise MbError("INVALID_INPUT", "--section, --kind and --aspect are for --for field")
+        if for_ == "emotion" and draft is not None:
+            raise MbError("INVALID_INPUT", "--draft is for --for field or --for idea")
+        made = {"field": lambda: prompts.field_suggestion(conn, p, section or "", kind, aspect, draft),
+                "idea": lambda: prompts.idea_suggestion(conn, p, draft),
+                "emotion": lambda: prompts.emotion_suggestion(conn, p)}[for_]()
+        if reply is None:
+            r.data = made
+            r.verified.append("consent is active; the prompt holds text and numbers only and nothing was written")
+            r.not_verified.append("the prompt was not sent anywhere: the surface that calls the model does that, "
+                                  "with no tools")
+            return
+        answer = ingest.read_reply(reply)
+        r.data = {"field": lambda: preview.field(conn, p, answer, made["section"], made["field_kind"],
+                                                 made["aspect"]),
+                  "idea": lambda: preview.idea(conn, p, answer, made["original"]),
+                  "emotion": lambda: preview.emotion(conn, p, answer, made["segment_s"])}[for_]()
+        r.verified.append("the reply has the suggestion shape; nothing was stored: no entry, no version, no turn")
+        r.not_verified.append("a suggestion is a model's proposal for the creator to edit, use or discard; its "
+                              "quality was not checked")
+        if for_ == "emotion" and r.data["times"]:
+            r.not_verified.append(f"stage times are {preview.TIMING}")
+        if for_ == "emotion" and r.data["dropped_times"]:
+            r.not_verified.append("times outside the segment were left out for stage(s) "
+                                  + ", ".join(map(str, r.data["dropped_times"])))
+
+    run("mb brief suggest", as_json, go)

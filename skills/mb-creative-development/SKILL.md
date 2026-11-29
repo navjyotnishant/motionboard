@@ -129,6 +129,29 @@ mb concepts select -p <id> --concept <id> --json      # the creator's own act, c
 
 Refining: `mb concepts status --to shortlisted|rejected|explored [--reason]`; combine or ask for alternatives with `mb brief prompt --kind combine --concepts A,B` and `mb brief ingest --kind combine --concepts A,B --file ...`; a constructive challenge of the brief, an entry or a direction with `--kind challenge [--about <id>]`. A challenge is stored as a review and changes nothing.
 
+## Suggestions the creator asks for: one field, the idea, the arc
+
+When the creator asks for help with one part ("suggest an audience", "improve my idea", "propose an emotional arc"), get the engine's prompt for exactly that part and answer it yourself. The prompt holds everything you may use (lyrics, measured facts, the brief, recent turns, reference notes); it needs consent, and building it writes nothing.
+
+```bash
+mb brief suggest -p <id> --for field --section audience --aspect who --json            # or intention, metaphor, characters, rationale
+mb brief suggest -p <id> --for field --section boundaries --kind avoid --draft "<what they typed>" --json
+mb brief suggest -p <id> --for idea [--draft "<their idea as it stands>"] --json       # works before a brief exists
+mb brief suggest -p <id> --for emotion --json
+```
+
+`boundaries`, `preferences` and `production` need the kind the creator means. With `--draft`, improve their words; do not replace what they decided. Write your answer in the `reply_shape` the report gives, then check it with the same arguments plus `--reply answer.json`. That also writes nothing. Show the creator the checked suggestion (for the idea, beside their original), and say it is not saved.
+
+Only on their explicit choice, save it as theirs, and with the `updated_at` of the version you read so a changed brief is not saved over:
+
+```bash
+mb brief set -p <id> --section audience --aspect who --text "<the text they accepted or edited>" --if-updated-at <ts> --json
+mb brief idea -p <id> --text "<the idea they accepted>" --if-updated-at <ts> --json    # the project and the brief together
+mb brief emotion -p <id> --file arc.json --if-updated-at <ts> --json                   # the arc the check returned, as edited
+```
+
+A conflict means the brief changed since you read it: read it again and ask before saving. Do not ask for suggestions for every field at once, and do not write narrative concepts here: concepts stay in section 5.
+
 ## 6. The brief
 
 ```bash

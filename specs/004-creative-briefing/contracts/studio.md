@@ -25,6 +25,7 @@ The page reads these from the database on load and on change events, so reloadin
 | `POST /api/brief/turn` `{project_id, message}` or `{project_id, retry: true}` | Stores the creator's turn (`mb brief turn`), then asks for a reply: `mb brief prompt --kind discover`, the local Claude command, `mb brief ingest --reply-to`. With `retry`, answers the pending turn again without storing a new one. |
 | `POST /api/brief/concepts` `{project_id, force?, combine?: [ids], about?}` | Prompt, Claude, ingest for `concepts` or `combine`. |
 | `POST /api/brief/challenge` `{project_id, about}` | Prompt, Claude, ingest for `challenge`. |
+| `POST /api/brief/suggest` `{project_id, for: "field", section, kind?, aspect?, draft?}`, `{project_id, for: "idea", draft?}` or `{project_id, for: "emotion"}` | *(2026-11-29)* A preview: `mb brief suggest` (prompt, consent), one restricted Claude call, `mb brief suggest --reply` (consent again, shape check). Returns `{ok, suggestion, prompt}` (the exact text that was sent) and stores nothing. With `prompt_only: true` it returns only `{ok, prompt}`: the text a call would send, with no model call. No retry: an unusable answer is `502 BAD_ANSWER` and the creator regenerates. Other failures as the table below; a failure changes nothing. |
 | `GET /api/assist/sends?project_id=&kind=` | The manifest of what a prompt of that kind contains (`mb assist --status`), for the consent panel. |
 | `POST /api/brief/reference` (multipart) | Saves an image (png, jpg, webp; size limit as the song upload) to staging and calls `mb brief ref add`. The image stays on this Mac. |
 | `POST /api/brainstorm` | Quick Start. Same request, same concepts and shot lists, same storage. It now follows the shared policy: `mb concepts prompt` (consent check and manifest), the restricted Claude call, then `mb concepts add` as today. Same response table as below. |
@@ -49,6 +50,8 @@ Every model route, the brief routes and Quick Start alike, runs it restricted (r
 ## Bridge actions (`POST /api/mb`), all argv-validated
 
 `brief_start`, `assist` (`allow`, `decline`, `pause`, `resume`), `brief_set`, `brief_edit`, `brief_confirm`, `brief_reject`, `brief_resolve`, `brief_remove`, `brief_emotion`, `brief_submit`, `brief_send_back`, `brief_approve`, `brief_discard`, `brief_ref_remove`, `concept_status`, `concept_select`, `concept_recommendation`, `art_seed`.
+
+*(2026-11-29)* `brief_idea` (`mb brief idea`, with `if_updated_at`): saving the idea is the creator's act; a suggestion is never saved by the route that made it.
 
 ## Consent before the first assisted call
 
@@ -85,6 +88,8 @@ Concepts tab: cards for at least three directions with every part, status contro
 Header: status (Draft, Awaiting your review, Approved vN), Submit, Approve, Send back, What changed, and, when a Bible exists, which brief version it was built on and whether a newer brief is approved. Approve lists what is still unconfirmed and open before the creator confirms.
 
 Board gate bar: in a project with a brief and no approved version, the storyboard step shows "waits for the creative brief" with a link to the workspace and "Discard the draft brief" as the way back to the quick path. In that state the start screen's Template and Quick Start show the same message instead of drafting.
+
+Suggestions in the brief *(2026-11-29)*: beside each supported field's add row, **AI suggest** (or **AI enhance** when the creator has typed something) asks for one suggestion with the selected kind or aspect. It appears below the row as "Claude's suggestion, not saved", editable, with **Add as mine**, **Put it in the field** (or **Replace my text in the field**), **Regenerate** and **Discard**. The idea in Project identity has **Edit** and **Enhance idea** (**Suggest an idea** when empty); the result shows the original beside the editable proposal with **Use enhanced idea**, **Keep original** and **Regenerate**, and only **Save idea** stores it. The emotional architecture has **AI suggest an arc**; the proposal lists the stages, the peak, the resolution and the aftertaste, labels any time as a reading, and **Edit and use** loads it into the arc editor, where only **Save as mine** stores it. Each suggestion shows "The exact prompt that was sent". Before sending, the consent bar's prompt viewer has a choice of prompt: the conversation's, the idea's, the arc's, or one field's (`prompt_only`, no call). **Add as mine** and a suggested arc's **Save as mine** are checked against the brief as it was when the suggestion was asked for: if it changed, nothing is saved and the box says so, with **Add it anyway** / **Save it anyway**. While a request runs the button reads "Asking Claude…"; a failure shows its reason and that the creator's text is unchanged. Every action is disabled, with the reason, while consent is not active or Claude is unavailable.
 
 Without the Claude command, or when its tool restrictions cannot be enforced: the conversation box is disabled with the reason; the brief remains fully editable by hand.
 

@@ -5,6 +5,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { mb } from "@/lib/client";
 import { useToast } from "@/components/ui/Toast";
+import { PROMPT_CHOICES } from "@/lib/suggest";
 
 export type Kind = "discover" | "concepts" | "challenge" | "quick_start";
 export type AssistInfo = {
@@ -72,8 +73,8 @@ function Manifest({ info }: { info: AssistInfo }) {
   );
 }
 
-export function ConsentPanel({ project, kind, info, onChange, what }: {
-  project: string; kind: Kind; info: AssistInfo | null; onChange: () => void; what: string;
+export function ConsentPanel({ project, kind, info, onChange, what, briefPrompts = false }: {
+  project: string; kind: Kind; info: AssistInfo | null; onChange: () => void; what: string; briefPrompts?: boolean;
 }) {
   const toast = useToast();
   const [busy, setBusy] = useState(false);
@@ -85,7 +86,7 @@ export function ConsentPanel({ project, kind, info, onChange, what }: {
     if (!r.ok) toast(r);
     onChange();
   };
-  if (info.assist.state === "allowed") return <AssistBar project={project} kind={kind} info={info} onChange={onChange} />;
+  if (info.assist.state === "allowed") return <AssistBar project={project} kind={kind} info={info} onChange={onChange} briefPrompts={briefPrompts} />;
   const declined = info.assist.state === "declined";
   return (
     <div data-consent className="rounded-md border border-line-strong bg-s1 p-4">
@@ -108,19 +109,25 @@ export function ConsentPanel({ project, kind, info, onChange, what }: {
   );
 }
 
-export function AssistBar({ project, kind, info, onChange }: {
-  project: string; kind: Kind; info: AssistInfo; onChange: () => void;
+export function AssistBar({ project, kind, info, onChange, briefPrompts = false }: {
+  project: string; kind: Kind; info: AssistInfo; onChange: () => void; briefPrompts?: boolean;
 }) {
   const toast = useToast();
   const [open, setOpen] = useState(false);
   const [prompt, setPrompt] = useState<string | null>(null);
+  const [choice, setChoice] = useState("discover");
   const act = async (action: "pause" | "resume" | "decline") => {
     const r = await mb("assist", { project, action });
     if (!r.ok) toast(r);
     onChange();
   };
   const showPrompt = async () => {
-    const r = await fetch(`/api/assist/sends?project_id=${project}&kind=${kind}&prompt=1`, { cache: "no-store" });
+    // A suggestion's prompt comes from the same engine command a suggestion uses, with no model call.
+    const pick = briefPrompts ? PROMPT_CHOICES.find((c) => c.value === choice) : undefined;
+    const r = pick?.req
+      ? await fetch("/api/brief/suggest", { method: "POST", headers: { "content-type": "application/json" },
+        body: JSON.stringify({ project_id: project, ...pick.req, prompt_only: true }) })
+      : await fetch(`/api/assist/sends?project_id=${project}&kind=${kind}&prompt=1`, { cache: "no-store" });
     const j = await r.json();
     setPrompt(r.ok ? j.prompt : `Nothing to show yet: ${j.message || j.error}`);
   };
@@ -134,7 +141,12 @@ export function AssistBar({ project, kind, info, onChange }: {
         <span className="text-fg3">Sent: text and numbers only. Never audio, images or media. Recognisable local paths are filtered; keep passwords and keys out of your text.</span>
         <span className="ml-auto flex flex-wrap gap-2">
           <button className={quiet} onClick={() => setOpen(!open)}>{open ? "Hide what is sent" : "What is sent"}</button>
-          <button className={quiet} onClick={showPrompt}>Show the complete prompt</button>
+          {briefPrompts && (
+            <select data-prompt-choice className="w-auto text-[12px]" value={choice} onChange={(e) => { setChoice(e.target.value); setPrompt(null); }}>
+              {PROMPT_CHOICES.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
+            </select>
+          )}
+          <button className={quiet} data-show-prompt onClick={showPrompt}>Show the complete prompt</button>
           {info.assist.paused
             ? <button className={quiet} onClick={() => act("resume")}>Resume</button>
             : <button className={quiet} onClick={() => act("pause")}>Pause</button>}

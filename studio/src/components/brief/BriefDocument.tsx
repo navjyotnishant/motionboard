@@ -9,6 +9,8 @@ import { useToast } from "@/components/ui/Toast";
 import type { Board, BriefVersion } from "@/components/board/types";
 import { arcLayout, ASPECTS, entriesOf, ENTRY_SECTIONS, grouped, isStage, KINDS, PROVENANCE, SECTIONS, textOf, TITLES,
   type Entry, type Section } from "@/lib/brief";
+import { FIELD_SECTIONS, type Arc, type EmotionSuggestion, type FieldSection, type FieldSuggestion } from "@/lib/suggest";
+import { ArcSuggestion, AskButton, FieldSuggestionBox, IdeaEditor, useSuggestion, type AssistGate } from "./Suggest";
 
 const quiet = "rounded border border-line px-2 py-0.5 text-[11px] text-fg2 hover:text-fg disabled:opacity-50";
 const primary = "rounded bg-accent px-2 py-0.5 text-[11px] font-medium text-accent-ink disabled:opacity-50";
@@ -83,9 +85,14 @@ export function EntryCard({ entry, section, project, version, editable, reload, 
   );
 }
 
-function AddEntry({ section, project, reload }: { section: Section; project: string; reload: () => void }) {
+function AddEntry({ section, project, reload, gate, stamp }: { section: Section; project: string; reload: () => void; gate: AssistGate; stamp?: string }) {
   const toast = useToast();
   const [text, setText] = useState("");
+  const sug = useSuggestion<FieldSuggestion>(project);
+  const [askedAt, setAskedAt] = useState<string | undefined>(undefined);
+  const suggestable = (FIELD_SECTIONS as readonly string[]).includes(section);
+  const ask = () => { setAskedAt(stamp); sug.ask({ for: "field", section: section as FieldSection, kind: (kind || undefined) as never,
+    aspect: (aspect || undefined) as never, draft: text.trim() || undefined }); };
   const kinds = KINDS[section];
   const aspects = ASPECTS[section];
   const [kind, setKind] = useState(kinds?.[0] ?? "");
@@ -104,6 +111,16 @@ function AddEntry({ section, project, reload }: { section: Section; project: str
       {aspects && <select className="w-auto" value={aspect} onChange={(e) => setAspect(e.target.value)}>
         <option value="">no aspect</option>{aspects.map((k) => <option key={k} value={k}>{k}</option>)}</select>}
       <button className={quiet} disabled={!text.trim()} onClick={add}>Add as mine</button>
+      {suggestable && <AskButton gate={gate} busy={sug.busy} name={section} label={text.trim() ? "AI enhance" : "AI suggest"} onClick={ask} />}
+      {sug.error && <div data-ai-error className="basis-full text-[12px] text-bad">{sug.error}</div>}
+      {sug.result && (
+        <div className="basis-full">
+          <FieldSuggestionBox key={sug.result.text} s={sug.result} project={project} hadText={!!text.trim()} busy={sug.busy}
+            onPut={(t) => { setText(t); sug.discard(); }} regenerate={() => { setAskedAt(stamp); sug.regenerate(); }} discard={sug.discard}
+            stamp={askedAt} sent={sug.sent}
+            onAdded={() => { if (text.trim() && sug.result) setText(""); sug.discard(); reload(); }} />
+        </div>
+      )}
     </div>
   );
 }
@@ -138,20 +155,26 @@ export function EmotionStrip({ board, body }: { board: Board; body: BriefVersion
   );
 }
 
-function ArcEditor({ project, body, reload }: { project: string; body: BriefVersion["body"]; reload: () => void }) {
+function ArcEditor({ project, body, reload, seed, onOpen, stamp }: {
+  project: string; body: BriefVersion["body"]; reload: () => void; seed?: Arc | null; onOpen?: (open: boolean) => void;
+  stamp?: string;
+}) {
   const toast = useToast();
+  const [conflict, setConflict] = useState(false);
   const em = body.emotion || {};
-  const [open, setOpen] = useState(false);
-  const [start, setStart] = useState<string>(em.start?.text || "");
+  const [open, setOpenState] = useState(!!seed);
+  const setOpen = (o: boolean) => { setOpenState(o); onOpen?.(o); };
+  const [start, setStart] = useState<string>(seed ? seed.start || "" : em.start?.text || "");
   const [stages, setStages] = useState<{ label: string; from: string; to: string; change: string; peak: boolean }[]>(
-    ((em.stages as Entry[]) || []).map((s) => ({ label: s.label || "", from: s.from?.toString() ?? "", to: s.to?.toString() ?? "",
-      change: s.change || "", peak: !!s.peak })));
-  const [resolution, setResolution] = useState<string>(em.resolution?.type || "");
-  const [resText, setResText] = useState<string>(em.resolution?.entry?.text || "");
-  const [after, setAfter] = useState<string>(em.aftertaste?.text || "");
+    seed ? seed.stages.map((s) => ({ label: s.label, from: s.from?.toString() ?? "", to: s.to?.toString() ?? "", change: s.change || "", peak: !!s.peak }))
+      : ((em.stages as Entry[]) || []).map((s) => ({ label: s.label || "", from: s.from?.toString() ?? "", to: s.to?.toString() ?? "",
+        change: s.change || "", peak: !!s.peak })));
+  const [resolution, setResolution] = useState<string>(seed ? seed.resolution?.type || "" : em.resolution?.type || "");
+  const [resText, setResText] = useState<string>(seed ? seed.resolution?.text || "" : em.resolution?.entry?.text || "");
+  const [after, setAfter] = useState<string>(seed ? seed.aftertaste || "" : em.aftertaste?.text || "");
   const set = (i: number, patch: Partial<(typeof stages)[number]>) =>
     setStages(stages.map((s, j) => (j === i ? { ...s, ...patch } : patch.peak ? { ...s, peak: false } : s)));
-  const save = async () => {
+  const save = async (anyway = false) => {
     const arc = {
       ...(start.trim() ? { start: start.trim() } : {}),
       stages: stages.filter((s) => s.label.trim()).map((s) => ({ label: s.label.trim(),
@@ -160,14 +183,17 @@ function ArcEditor({ project, body, reload }: { project: string; body: BriefVers
       ...(resolution ? { resolution: { type: resolution, ...(resText.trim() ? { text: resText.trim() } : {}) } } : {}),
       ...(after.trim() ? { aftertaste: after.trim() } : {}),
     };
-    const r = await mb("brief_emotion", { project, arc });
+    // A suggested arc is checked against the brief as it was when it was asked for.
+    const r = await mb("brief_emotion", { project, arc, if_updated_at: anyway ? undefined : stamp });
+    if (!r.ok && (r.data as { conflict?: boolean })?.conflict) { setConflict(true); return; }
     toast(r);
-    if (r.ok) setOpen(false);
+    if (r.ok) { setConflict(false); setOpen(false); }
     reload();
   };
   if (!open) return <button className={quiet} data-arc-edit onClick={() => setOpen(true)}>Set the emotional architecture</button>;
   return (
     <div data-arc-editor className="space-y-2 rounded border border-line bg-s1 p-3">
+      {seed && <div data-arc-from-suggestion className="text-[11px] text-fg2">Started from Claude&apos;s proposed arc. Edit anything; times are its reading, not measured. Nothing is saved until you save it as yours.</div>}
       <label className="block text-[12px] text-fg3">Where the feeling starts
         <input value={start} onChange={(e) => setStart(e.target.value)} placeholder="longing" /></label>
       {stages.map((s, i) => (
@@ -191,10 +217,38 @@ function ArcEditor({ project, body, reload }: { project: string; body: BriefVers
       <label className="block text-[12px] text-fg3">What is left afterwards
         <input value={after} onChange={(e) => setAfter(e.target.value)} placeholder="a quiet relief" /></label>
       <div className="flex gap-2">
-        <button className={primary} onClick={save}>Save as mine</button>
+        <button className={primary} onClick={() => save()}>Save as mine</button>
         <button className={quiet} onClick={() => setOpen(false)}>Cancel</button>
       </div>
+      {conflict && (
+        <div data-arc-conflict className="text-[12px] text-warn">
+          The brief changed since this arc was suggested, so nothing was saved.
+          <button className={`${quiet} ml-1.5`} data-arc-save-anyway onClick={() => save(true)}>Save it anyway</button>
+        </div>
+      )}
       <div className="text-[11px] text-fg3">Saving replaces the arc with what is written here, as your decision. One mood alone is kept as a start.</div>
+    </div>
+  );
+}
+
+/** The arc editor, and a proposed arc from Claude that the creator can load into it. */
+function ArcBlock({ project, body, reload, gate, stamp }: { project: string; body: BriefVersion["body"]; reload: () => void; gate: AssistGate; stamp?: string }) {
+  const sug = useSuggestion<EmotionSuggestion>(project);
+  const [askedAt, setAskedAt] = useState<string | undefined>(undefined);
+  const [seed, setSeed] = useState<Arc | null>(null);
+  const [round, setRound] = useState(0);
+  const [editorOpen, setEditorOpen] = useState(false);
+  return (
+    <div className="space-y-2">
+      <div className="flex flex-wrap items-center gap-2">
+        <ArcEditor key={round} project={project} body={body} seed={seed} reload={reload} stamp={seed ? askedAt : undefined}
+          onOpen={(o) => { setEditorOpen(o); if (!o && seed) { setSeed(null); setRound((r) => r + 1); } }} />
+        {!editorOpen && <AskButton gate={gate} busy={sug.busy} name="emotion" label="AI suggest an arc" onClick={() => { setAskedAt(stamp); sug.ask({ for: "emotion" }); }} />}
+      </div>
+      {sug.error && <div data-ai-error className="text-[12px] text-bad">{sug.error}</div>}
+      {sug.result && <ArcSuggestion s={sug.result} editorOpen={editorOpen} busy={sug.busy} sent={sug.sent}
+        regenerate={() => { setAskedAt(stamp); sug.regenerate(); }} discard={sug.discard}
+        onUse={(arc) => { setSeed(arc); setRound(round + 1); setEditorOpen(true); sug.discard(); }} />}
     </div>
   );
 }
@@ -240,8 +294,8 @@ function References({ project, body, editable, reload }: { project: string; body
   );
 }
 
-export function BriefDocument({ board, version, editable, reload }: {
-  board: Board; version: BriefVersion; editable: boolean; reload: () => void;
+export function BriefDocument({ board, version, editable, reload, gate = { ok: false, why: null } }: {
+  board: Board; version: BriefVersion; editable: boolean; reload: () => void; gate?: AssistGate;
 }) {
   const body = version.body;
   const project = board.project.id;
@@ -258,7 +312,8 @@ export function BriefDocument({ board, version, editable, reload }: {
             {s === "identity" && (
               <div className="text-[12px] text-fg2">
                 <div>{body.identity?.title} · {body.identity?.format?.aspect} · song {body.identity?.supplied?.song ? "supplied" : "not supplied"} · lyrics {body.identity?.supplied?.lyrics ? "supplied" : "not supplied"}</div>
-                {body.identity?.supplied?.idea && <div className="mt-1">Idea: {body.identity.supplied.idea}</div>}
+                <IdeaEditor key={body.identity?.supplied?.idea || ""} project={project} idea={body.identity?.supplied?.idea || ""}
+                  stamp={version.status === "approved" ? undefined : version.updated_at} editable={editable} gate={gate} reload={reload} />
                 <References project={project} body={body} editable={editable} reload={reload} />
               </div>
             )}
@@ -273,7 +328,7 @@ export function BriefDocument({ board, version, editable, reload }: {
               <div className="mb-2 space-y-2">
                 <EmotionStrip board={board} body={body} />
                 {body.emotion?.resolution?.type && <div className="text-[12px] text-fg2">Resolution: {words(body.emotion.resolution.type)}</div>}
-                {editable && <ArcEditor project={project} body={body} reload={reload} />}
+                {editable && <ArcBlock project={project} body={body} reload={reload} gate={gate} stamp={version.updated_at} />}
               </div>
             )}
             {s !== "identity" && entries.length === 0 && <div className="text-[12px] text-fg3">Nothing yet.</div>}
@@ -285,7 +340,7 @@ export function BriefDocument({ board, version, editable, reload }: {
                 </div>
               ))}
             </div>
-            {editable && ENTRY_SECTIONS.includes(s) && <AddEntry section={s} project={project} reload={reload} />}
+            {editable && ENTRY_SECTIONS.includes(s) && <AddEntry section={s} project={project} reload={reload} gate={gate} stamp={version.updated_at} />}
           </section>
         );
       })}

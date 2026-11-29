@@ -113,6 +113,7 @@ const ACTIONS = {
   brief_resolve: z.object({ project: id, entry, by: entry.optional(), if_updated_at: stamp }),
   brief_remove: z.object({ project: id, entry, if_updated_at: stamp }),
   brief_emotion: z.object({ project: id, arc: ARC, if_updated_at: stamp }),
+  brief_idea: z.object({ project: id, text: z.string().max(1500), if_updated_at: stamp }),
   brief_skip: z.object({ project: id, question: z.number().int().min(1).max(2), leave_open: z.boolean().optional() }),
   brief_submit: z.object({ project: id }),
   brief_send_back: z.object({ project: id, note: z.string().min(1).max(2000) }),
@@ -207,6 +208,7 @@ function argv(action: Action, a: any): string[] {
     case "brief_resolve": return ["brief", "resolve", ...p, "--entry", a.entry, ...(a.by ? ["--by", a.by] : []), ...stale(a)];
     case "brief_remove": return ["brief", "remove", ...p, "--entry", a.entry, ...stale(a)];
     case "brief_emotion": return ["brief", "emotion", ...p, "--file", jsonFile(a.arc), ...stale(a)];
+    case "brief_idea": return ["brief", "idea", ...p, "--text", a.text, ...stale(a)];
     case "brief_skip": return ["brief", "turn", ...p, a.leave_open ? "--leave-open" : "--skip", "--question", String(a.question)];
     case "brief_submit": return ["brief", "submit", ...p];
     case "brief_send_back": return ["brief", "send-back", ...p, "--note", a.note];
