@@ -7,7 +7,7 @@ import { canAsk, ConsentPanel, useAssist, whyNot } from "@/components/assist/Ass
 import type { Look } from "./TemplatePicker";
 
 export type Concept = {
-  id: string | null; title: string; premise: string; hero_image_idea: string; mode: string; look: string;
+  id: string; title: string; premise: string; hero_image_idea: string; mode: string; look: string;
   sample_shots: string[]; shots_file: string;
 };
 
@@ -27,7 +27,8 @@ export function BrainstormForm({ project, looks, busy, onPick }: {
       body: JSON.stringify({ project_id: project, answers }) });
     const j = await r.json();
     setThinking(false);
-    if (!r.ok) { setError(j.message || j.error); reload(); return; }
+    // A failed answer or a failed save shows no cards, not even the last set's.
+    if (!r.ok) { setConcepts(null); setError(j.message || j.error); reload(); return; }
     setConcepts(j.concepts);
   }
 
@@ -54,12 +55,12 @@ export function BrainstormForm({ project, looks, busy, onPick }: {
           {thinking ? "Claude is thinking (up to a minute)…" : concepts ? "Three new concepts" : "Brainstorm three concepts"}
         </button>
         {!ask && <span data-why-not className="text-[12px] text-fg3">{whyNot(info)}</span>}
-        {error && <span className="text-bad">{error}</span>}
+        {error && <span data-quick-error role="alert" className="text-bad">{error}</span>}
       </div>
       {concepts && (
         <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-3">
           {concepts.map((c, i) => (
-            <div key={c.id || i} className="flex flex-col rounded-md border border-line bg-s1 p-4">
+            <div key={c.id || i} data-concept={c.id} className="flex flex-col rounded-md border border-line bg-s1 p-4">
               <div className="text-[15px] font-medium">{c.title}</div>
               <div className="mt-1 text-[11px] text-fg3">{c.mode} · {c.look}</div>
               <p className="mt-2 text-[13px] text-fg2">{c.premise}</p>

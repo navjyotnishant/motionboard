@@ -11,6 +11,9 @@ export type AssistInfo = {
   assist: { state: "not_asked" | "allowed" | "declined"; paused: boolean; allowed_at: string | null; active: boolean };
   sends: { content: string; sent: boolean; note?: string }[];
   never: string[];
+  filtered: string;
+  limits: string;
+  caution: string;
   prompt: string | null;
   claude: { ok: boolean; code?: string; message?: string; version?: string };
 };
@@ -52,9 +55,18 @@ function Manifest({ info }: { info: AssistInfo }) {
       </div>
       <div>
         <div className="mb-1 text-[12px] font-medium text-fg">What is never sent</div>
-        <ul className="list-disc space-y-0.5 pl-4 text-[12px] text-fg2">
+        <ul data-never className="list-disc space-y-0.5 pl-4 text-[12px] text-fg2">
           {info.never.map((s) => <li key={s}>{s}</li>)}
         </ul>
+      </div>
+      <div data-filtered className="text-[12px] md:col-span-2">
+        <div className="mb-1 font-medium text-fg">Filtered from your text, where it can be recognised</div>
+        <p className="text-fg2">{info.filtered}</p>
+        <p data-limits className="mt-1 text-fg2">{info.limits}</p>
+      </div>
+      <div data-caution className="text-[12px] md:col-span-2">
+        <div className="mb-1 font-medium text-fg">Keep out of your text</div>
+        <p className="text-fg2">{info.caution}</p>
       </div>
     </div>
   );
@@ -119,7 +131,7 @@ export function AssistBar({ project, kind, info, onChange }: {
           <span className="h-2 w-2 rounded-full" style={{ background: info.assist.paused ? "var(--warn)" : "var(--ok)" }} />
           {info.assist.paused ? "Claude is paused for this project" : "Claude is allowed for this project"}
         </span>
-        <span className="text-fg3">Sent: text and numbers only. Never audio, images, media or file paths.</span>
+        <span className="text-fg3">Sent: text and numbers only. Never audio, images or media. Recognisable local paths are filtered; keep passwords and keys out of your text.</span>
         <span className="ml-auto flex flex-wrap gap-2">
           <button className={quiet} onClick={() => setOpen(!open)}>{open ? "Hide what is sent" : "What is sent"}</button>
           <button className={quiet} onClick={showPrompt}>Show the complete prompt</button>

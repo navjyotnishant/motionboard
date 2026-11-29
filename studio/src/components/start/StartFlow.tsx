@@ -3,7 +3,7 @@
 // and optional), a Template (mode plus look), or Quick Start (three concepts with Claude). Template and Quick
 // Start end with `mb draft` and open the board, as they always did, and create no brief.
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { getJson, mb } from "@/lib/client";
 import { useToast } from "@/components/ui/Toast";
 import { TemplatePicker, type Mode, type Look } from "./TemplatePicker";
@@ -18,6 +18,10 @@ export function StartFlow() {
   const [modes, setModes] = useState<{ modes: Mode[]; looks: Look[] } | null>(null);
   const [path, setPath] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // A drafting failure is shown beside the control that was used (Template or Quick Start), and scrolled to.
+  const [failed, setFailed] = useState<{ at: "template" | "quick"; text: string } | null>(null);
+  const failedRef = useRef<HTMLDivElement>(null);
+  useEffect(() => { if (failed) failedRef.current?.scrollIntoView({ block: "nearest" }); }, [failed]);
   useEffect(() => { getJson<{ modes: Mode[]; looks: Look[] }>("/api/modes").then(setModes).catch(() => {}); }, []);
 
   async function create(e: React.FormEvent<HTMLFormElement>) {
@@ -31,13 +35,23 @@ export function StartFlow() {
     setProject(j.project); setStep("choose");
   }
 
+  // A Quick Start concept is selected first; if selecting it fails, nothing is drafted and the reason is shown.
   async function draft(mode: string, look: string, shotsFile?: string, concept?: string) {
     if (!project) return;
-    setBusy("draft");
-    if (concept) await mb("concepts_choose", { project, concept });
+    const at = concept ? "quick" : "template";
+    setBusy("draft"); setFailed(null);
+    if (concept) {
+      const chosen = await mb("concepts_choose", { project, concept });
+      if (!chosen.ok) {
+        setBusy(null);
+        setFailed({ at, text: `The concept could not be selected, so no board was drafted: ${chosen.error?.message || "the engine refused"}` });
+        return;
+      }
+    }
     const r = await mb("draft", { project, mode, look, shots_file: shotsFile });
     setBusy(null); toast(r);
     if (r.ok) router.push(`/p/${project}?view=grid`);
+    else setFailed({ at, text: `The board was not drafted: ${r.error?.message || "the engine refused"}` });
   }
 
   async function startBrief() {
@@ -108,12 +122,14 @@ export function StartFlow() {
         <h2 className="mb-3 text-[15px] font-medium">Template</h2>
         {modes ? <TemplatePicker modes={modes.modes} looks={modes.looks} busy={busy === "draft"}
           onPick={(m, l) => draft(m, l)} /> : <div className="text-fg3">Loading modes…</div>}
+        {failed?.at === "template" && <div ref={failedRef} data-start-error role="alert" className="mt-3 text-bad">{failed.text}</div>}
       </section>
       <section data-start="quick">
         <h2 className="mb-1 text-[15px] font-medium">Quick Start</h2>
         <p className="mb-3 text-[13px] text-fg2">Three concepts with shot lists from Claude. Pick one to draft the board.</p>
         {project && <BrainstormForm project={project} looks={modes?.looks ?? []} busy={busy === "draft"}
-          onPick={(c: Concept) => draft(c.mode, c.look, c.shots_file, c.id || undefined)} />}
+          onPick={(c: Concept) => draft(c.mode, c.look, c.shots_file, c.id)} />}
+        {failed?.at === "quick" && <div ref={failedRef} data-start-error role="alert" className="mt-3 text-bad">{failed.text}</div>}
       </section>
     </div>
   );

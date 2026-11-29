@@ -218,6 +218,16 @@ export function queue() {
 
 // ---- Production read model (Feature 005). Reads only; every value comes from rows the engine wrote. ----
 
+/** The shot numbers a critique's findings name, in order, once each. */
+function findingShots(findings: string | null | undefined): number[] {
+  const list = parseJson<{ shots?: unknown }[]>(findings, []);
+  const out = new Set<number>();
+  for (const f of Array.isArray(list) ? list : []) {
+    for (const n of Array.isArray(f?.shots) ? f.shots : []) if (Number.isInteger(n) && (n as number) > 0) out.add(n as number);
+  }
+  return [...out].sort((a, b) => a - b);
+}
+
 type Db = ReturnType<typeof raw>;
 const hasBriefs = (db: Db) => !!db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'creative_brief'").get();
 
@@ -256,9 +266,9 @@ function gather(db: Db, only: string | null): ProductionFacts[] {
        FROM plate_request r JOIN shot s ON s.id = r.shot_id WHERE 1 = 1${on("s.project_id")}) WHERE rn = 1 AND state = 'failed'`).all(...arg) as
     { project_id: string; ord: number; state: string }[];
   const critiques = db.prepare(
-    `SELECT project_id, id, stage, role, verdict, summary, created_at FROM critique
+    `SELECT project_id, id, stage, role, verdict, summary, created_at, findings FROM critique
      WHERE resolved_at IS NULL AND verdict IN ('revise', 'blocked')${on("project_id")} ORDER BY created_at`).all(...arg) as
-    ({ project_id: string } & ProductionFacts["critiques"][number])[];
+    ({ project_id: string; findings: string } & ProductionFacts["critiques"][number])[];
   const delivery = db.prepare(`SELECT project_id, cover_path, target_folder FROM delivery WHERE 1 = 1${on("project_id")}`).all(...arg) as
     { project_id: string; cover_path: string | null; target_folder: string | null }[];
   const briefs = briefRows(db, only);
@@ -294,7 +304,8 @@ function gather(db: Db, only: string | null): ProductionFacts[] {
         approved_at: approved?.approved_at ?? null, required: !!latest && latest.profile === "full" && !approved },
       jobs: jobsOf(id).map(({ ord, kind, state, stop_reason, suggestion, ended_at }) => ({ ord, kind, state, stop_reason, suggestion, ended_at })),
       plateRequests: requestsOf(id).map(({ ord, state }) => ({ ord, state })),
-      critiques: critiquesOf(id).map(({ id: cid, stage, role, verdict, summary, created_at }) => ({ id: cid, stage, role, verdict, summary, created_at })),
+      critiques: critiquesOf(id).map(({ id: cid, stage, role, verdict, summary, created_at, findings }) =>
+        ({ id: cid, stage, role, verdict, summary, created_at, shots: findingShots(findings) })),
       delivered: d ? { target_folder: d.target_folder } : null,
       brief: briefs(id),
     };
@@ -351,8 +362,10 @@ function overviewOf(pid: string) {
      WHERE j.project_id = ? AND j.ended_at IS NOT NULL ORDER BY j.ended_at DESC LIMIT 20`).all(pid) as ActivityFacts["jobs"];
   const art = db.prepare("SELECT version, created_at, approved_at FROM art_direction WHERE project_id = ? ORDER BY version DESC LIMIT 10")
     .all(pid) as ActivityFacts["art"];
-  const critiques = db.prepare("SELECT created_at, role, verdict FROM critique WHERE project_id = ? ORDER BY created_at DESC LIMIT 10")
-    .all(pid) as ActivityFacts["critiques"];
+  const critiques = (db.prepare(
+    "SELECT id, stage, created_at, role, verdict, findings FROM critique WHERE project_id = ? ORDER BY created_at DESC LIMIT 10")
+    .all(pid) as (ActivityFacts["critiques"][number] & { findings: string })[])
+    .map(({ findings, ...c }) => ({ ...c, shots: findingShots(findings) }));
   const concept = db.prepare(
     "SELECT title, premise FROM concept WHERE project_id = ? AND chosen = 1").get(pid) as
     { title: string; premise: string } | undefined;

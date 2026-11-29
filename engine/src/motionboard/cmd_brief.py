@@ -359,7 +359,7 @@ def brief_context(project: str = ProjectOpt, as_json: bool = JsonOpt) -> None:
             "turns": turns.listing(conn, p["id"], turns.RECENT),
             "sources": sources.gather(conn, p, service.references(conn, p)), "assist": st,
             "pending_turn": turns.pending(conn, p["id"]), "ready_for_concepts": cov["ready_for_concepts"],
-            "missing": cov["missing"], "sends": assist.manifest("brief")}, p)
+            "missing": cov["missing"], **assist.sends("brief")}, p)
         r.verified.append("consent is active; text and numbers only")
         r.not_verified += [NOT_FACTS, NOT_MEANING]
 

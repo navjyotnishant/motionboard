@@ -1,6 +1,6 @@
 // T003: the production read model. Every expectation here is worked out by hand from the facts given.
 import { describe, expect, it } from "vitest";
-import { activity, ago, attention, mss, production, stages, type ProductionFacts, type ShotState, type StageName } from "@/lib/production";
+import { activity, ago, attention, critiqueTarget, mss, production, roleLabel, stages, type ProductionFacts, type ShotState, type StageName } from "@/lib/production";
 
 const T = "2026-11-28T10:00:00.000000Z";
 const shots = (...states: ShotState[]) => states.map((state, i) => ({ ord: i + 1, state, dirty: false, stale: false }));
@@ -211,9 +211,10 @@ describe("activity", () => {
       art: [{ version: 1, created_at: "2026-11-22T09:00:00Z", approved_at: "2026-11-23T09:00:00Z" }],
       notes: [{ at: "2026-11-24T09:00:00Z", decision: "reject", kind: "plate", ord: 4 }],
       jobs: [{ ended_at: "2026-11-25T09:00:00Z", state: "failed", kind: "clip", ord: 3 }, { ended_at: null, state: "running", kind: "clip", ord: 2 }],
-      critiques: [{ created_at: "2026-11-26T09:00:00Z", role: "editor", verdict: "revise" }] });
+      critiques: [{ id: "k1", stage: "rough_cut", created_at: "2026-11-26T09:00:00Z", role: "editor", verdict: "revise", shots: [5, 2] }] });
     expect(a.map((e) => e.text)).toEqual(["Editor review: revise", "Clip render failed for shot 3", "Plate rejected on shot 4",
       "Art direction v1 approved", "Art direction v1 drafted", "Storyboard approved", "Project created"]);
+    expect(a[0].href).toBe("/p/P1?view=grid&shot=2"); // a rough cut review opens the first shot it names
     expect(a[1].href).toBe("/p/P1?view=grid&shot=3");
     expect(activity({ project: { id: "P1", created_at: T }, approvals: [], art: [], notes: [], jobs: [], critiques: [] })).toHaveLength(1);
     const many = Array.from({ length: 30 }, (_, i) => ({ at: `2026-11-27T10:${String(i).padStart(2, "0")}:00Z`, decision: "approve", kind: "clip", ord: i + 1 }));
@@ -225,5 +226,50 @@ describe("activity", () => {
     expect([ago("2026-11-28T11:59:40Z", now), ago("2026-11-28T11:15:00Z", now), ago("2026-11-28T08:00:00Z", now),
       ago("2026-11-27T08:00:00Z", now), ago("2026-11-20T08:00:00Z", now), ago(null, now), ago("nonsense", now)])
       .toEqual(["just now", "45 min ago", "4 h ago", "1 day ago", "8 days ago", "", ""]);
+  });
+});
+
+describe("critiques open where they are read (post-merge review, issue 2)", () => {
+  type C = ProductionFacts["critiques"][number];
+  const crit = (over: Partial<C>): C => ({ id: "K1", stage: "brief", role: "creative_developer", verdict: "revise",
+    summary: "The ending is safe.", created_at: T, ...over });
+
+  it.each([
+    // Feature 004: a creative developer's challenge is read in the brief workspace's Concepts tab
+    [{ stage: "brief", role: "creative_developer" }, "brief", "/p/P1/brief?tab=concepts&challenge=K1"],
+    [{ stage: "concept", role: "creative_developer" }, "brief", "/p/P1/brief?tab=concepts&challenge=K1"],
+    // Feature 003: the crew's reviews are read on the shots their findings name
+    [{ stage: "concept", role: "director", shots: [4, 2] }, "storyboard", "/p/P1?view=story&shot=2"],
+    [{ stage: "concept", role: "emotion_editor" }, "storyboard", "/p/P1?view=story"],
+    [{ stage: "plate", role: "cinematographer", shots: [3] }, "plates", "/p/P1?view=grid&shot=3"],
+    [{ stage: "plate", role: "cinematographer" }, "plates", "/p/P1?view=grid"],
+    [{ stage: "rough_cut", role: "editor", shots: [7] }, "final", "/p/P1?view=grid&shot=7"],
+    [{ stage: "rough_cut", role: "editor" }, "final", "/p/P1?view=overview"],
+    [{ stage: "art_direction", role: "production_designer" }, "art", "/p/P1?view=art"],
+  ] as [Partial<C>, StageName, string][])("%o goes to %s at %s", (over, stage, href) => {
+    expect(critiqueTarget("P1", crit(over))).toEqual({ stage, href });
+    for (const verdict of ["revise", "blocked"] as const) {
+      const [item] = attention(facts({ critiques: [crit({ ...over, verdict })] }));
+      expect(item).toMatchObject({ stage, href, kind: verdict === "blocked" ? "critique_blocked" : "critique_revise",
+        severity: verdict === "blocked" ? "error" : "warning", shots: over.shots ?? [] });
+    }
+  });
+
+  it("names a creative developer's challenge as a challenge, with its own label", () => {
+    expect(roleLabel("creative_developer")).toBe("Creative developer");
+    const [blocked] = attention(facts({ critiques: [crit({ verdict: "blocked", summary: "It cannot end here." })] }));
+    expect(blocked).toMatchObject({ title: "Blocked: Creative developer challenge", reason: "It cannot end here.",
+      action: "Read the challenge" });
+    const [revise] = attention(facts({ critiques: [crit({ stage: "concept" })] }));
+    expect(revise).toMatchObject({ title: "Creative developer suggests changes", action: "Read the challenge" });
+    const [crew] = attention(facts({ critiques: [crit({ stage: "plate", role: "cinematographer", verdict: "blocked" })] }));
+    expect(crew).toMatchObject({ title: "Blocked: Cinematographer review", action: "Read the blocking review" });
+  });
+
+  it("activity links a challenge to the brief workspace, not the Art view", () => {
+    const a = activity({ project: { id: "P1", created_at: "2026-11-20T09:00:00Z" }, approvals: [], art: [], notes: [], jobs: [],
+      critiques: [{ id: "K9", stage: "brief", role: "creative_developer", created_at: "2026-11-21T09:00:00Z", verdict: "revise" }] });
+    expect(a[0]).toEqual({ at: "2026-11-21T09:00:00Z", text: "Creative developer challenge: revise",
+      href: "/p/P1/brief?tab=concepts&challenge=K9" });
   });
 });

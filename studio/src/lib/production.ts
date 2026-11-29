@@ -23,8 +23,9 @@ export type ProductionFacts = {
   /** The latest job per shot and kind only. */
   jobs: { ord: number | null; kind: string; state: string; stop_reason: string | null; suggestion: string | null; ended_at: string | null }[];
   plateRequests: { ord: number; state: string }[];
-  /** Unresolved critiques whose verdict is revise or blocked. */
-  critiques: { id: string; stage: string; role: string; verdict: "revise" | "blocked"; summary: string; created_at: string }[];
+  /** Unresolved critiques whose verdict is revise or blocked; `shots` are the shots their findings name. */
+  critiques: { id: string; stage: string; role: string; verdict: "revise" | "blocked"; summary: string; created_at: string;
+    shots?: number[] }[];
   delivered: { target_folder: string | null } | null;
   brief: BriefFacts;
 };
@@ -54,10 +55,34 @@ export const STATUS_LABEL: Record<Status, string> = { not_started: "Not started"
 const PLATE_DONE: ShotState[] = ["plate_approved", "clip_queued", "clip_rendering", "clip_ready", "clip_approved", "clip_failed"];
 const CLIP_KINDS = ["clip", "lipsync"];
 const ROLE: Record<string, string> = { director: "Director", production_designer: "Production designer",
-  cinematographer: "Cinematographer", editor: "Editor", emotion_editor: "Emotion editor", creator: "Creator" };
+  cinematographer: "Cinematographer", editor: "Editor", emotion_editor: "Emotion editor", creator: "Creator",
+  creative_developer: "Creative developer" };
+export const roleLabel = (role: string) => ROLE[role] ?? role;
 
 export const link = (id: string, view: "overview" | "grid" | "story" | "art", shot?: number) =>
   `/p/${id}?view=${view}${shot ? `&shot=${shot}` : ""}`;
+
+/**
+ * Where a critique is read, by the stage it reviews and who wrote it. A creative developer's challenge (Feature
+ * 004, stage brief or concept) is shown in the brief workspace's Concepts tab. The crew's reviews (Feature 003)
+ * are shown on the shots their findings name: a concept review is a storyboard review, a plate review is read on
+ * the plates, a rough cut review belongs to the final stage. Only an art direction review opens the Art view.
+ */
+export function critiqueTarget(id: string, c: { id: string; stage: string; role: string; shots?: number[] }):
+  { stage: StageName; href: string } {
+  const shot = c.shots?.length ? Math.min(...c.shots) : undefined;
+  if (c.role === "creative_developer" || c.stage === "brief") {
+    return { stage: "brief", href: `/p/${id}/brief?tab=concepts&challenge=${encodeURIComponent(c.id)}` };
+  }
+  switch (c.stage) {
+    case "art_direction": return { stage: "art", href: link(id, "art") };
+    case "concept": return { stage: "storyboard", href: link(id, "story", shot) };
+    case "plate": return { stage: "plates", href: link(id, "grid", shot) };
+    case "rough_cut": return { stage: "final", href: shot ? link(id, "grid", shot) : link(id, "overview") };
+    default: return { stage: "storyboard", href: link(id, "overview") };
+  }
+}
+const isChallenge = (c: { role: string; stage: string }) => c.role === "creative_developer" || c.stage === "brief";
 const plural = (n: number, one: string, many: string) => (n === 1 ? one : many.replace("{n}", String(n)));
 const approvedAt = (f: ProductionFacts, s: GateStage) => f.approvals.find((a) => a.stage === s && a.approved_at)?.approved_at ?? null;
 /** A job that ended badly: failed, or stopped by the guard (a stop the creator asked for has no reason). */
@@ -169,8 +194,10 @@ export function attention(f: ProductionFacts): AttentionItem[] {
       "The image source did not return a plate.", fp, link(id, "grid", fp[0]), plural(fp.length, `Request the plate for shot ${fp[0]} again`, "Request the failed plates again"));
   }
   for (const c of f.critiques.filter((x) => x.verdict === "blocked")) {
-    add("critique_blocked", "error", c.stage === "rough_cut" ? "final" : c.stage === "plate" ? "plates" : "art",
-      `Blocked: ${ROLE[c.role] ?? c.role} review`, c.summary || "A review says this cannot work as it stands.", [], link(id, "art"), "Read the blocking review");
+    const t = critiqueTarget(id, c);
+    add("critique_blocked", "error", t.stage, `Blocked: ${roleLabel(c.role)} ${isChallenge(c) ? "challenge" : "review"}`,
+      c.summary || "A review says this cannot work as it stands.", c.shots ?? [], t.href,
+      isChallenge(c) ? "Read the challenge" : "Read the blocking review");
   }
   if (f.art.required && state("storyboard") === "complete") {
     add("art_required", "error", "art", "Plates wait for the art direction",
@@ -200,8 +227,9 @@ export function attention(f: ProductionFacts): AttentionItem[] {
       "The approved art direction changed after these were made.", stale, link(id, "grid", stale[0]), "Check shots against the new direction");
   }
   for (const c of f.critiques.filter((x) => x.verdict === "revise")) {
-    add("critique_revise", "warning", c.stage === "rough_cut" ? "final" : c.stage === "plate" ? "plates" : "art",
-      `${ROLE[c.role] ?? c.role} suggests changes`, c.summary || "A review suggests changes.", [], link(id, "art"), "Read the review");
+    const t = critiqueTarget(id, c);
+    add("critique_revise", "warning", t.stage, `${roleLabel(c.role)} suggests changes`,
+      c.summary || "A review suggests changes.", c.shots ?? [], t.href, isChallenge(c) ? "Read the challenge" : "Read the review");
   }
   for (const name of ["plates", "clips"] as const) {
     const s = sg.find((x) => x.name === name)!;
@@ -259,7 +287,7 @@ export type ActivityFacts = {
   art: { version: number; created_at: string; approved_at: string | null }[];
   notes: { at: string; decision: string; kind: string; ord: number }[];
   jobs: { ended_at: string | null; state: string; kind: string; ord: number | null }[];
-  critiques: { created_at: string; role: string; verdict: string }[];
+  critiques: { id: string; stage: string; created_at: string; role: string; verdict: string; shots?: number[] }[];
 };
 
 /** Recent activity from rows that carry their own meaning and timestamp. Nothing is inferred. */
@@ -283,7 +311,10 @@ export function activity(a: ActivityFacts, limit = 10): Activity[] {
     out.push({ at: j.ended_at, text: j.state === "done" ? `${what} rendered${where}` : j.state === "failed" ? `${what} render failed${where}` : `${what} render stopped${where}`,
       href: j.ord !== null ? link(id, "grid", j.ord) : link(id, "overview") });
   }
-  for (const c of a.critiques) out.push({ at: c.created_at, text: `${ROLE[c.role] ?? c.role} review: ${c.verdict}`, href: link(id, "art") });
+  for (const c of a.critiques) {
+    out.push({ at: c.created_at, text: `${roleLabel(c.role)} ${isChallenge(c) ? "challenge" : "review"}: ${c.verdict}`,
+      href: critiqueTarget(id, c).href });
+  }
   return out.filter((e) => !!e.at).sort((p, q) => (p.at < q.at ? 1 : p.at > q.at ? -1 : 0)).slice(0, limit);
 }
 
