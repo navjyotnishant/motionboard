@@ -7,6 +7,7 @@ import { mb } from "@/lib/client";
 import { useToast } from "@/components/ui/Toast";
 import type { Board, Concept } from "@/components/board/types";
 import { canAsk, whyNot, type AssistInfo } from "@/components/assist/Assist";
+import { challengeLabel } from "@/lib/brief";
 
 const quiet = "rounded border border-line px-2 py-0.5 text-[11px] text-fg2 hover:text-fg disabled:opacity-50";
 const primary = "rounded bg-accent px-3 py-1 text-[12px] font-medium text-accent-ink disabled:opacity-50";
@@ -70,7 +71,7 @@ export function Concepts({ board, info, reload, focus }: { board: Board; info: A
           {busy === "explore" ? "Exploring…" : board.concepts.length ? "Explore more directions" : "Explore directions"}
         </button>
         <button className={quiet} disabled={!ask || !!busy || picked.length < 2} onClick={() => { model("combine", "/api/brief/concepts", { combine: picked }); setPicked([]); }}>
-          Combine the {picked.length || "picked"} picked</button>
+          {picked.length >= 2 ? `Combine the ${picked.length} picked` : "Combine picked concepts"}</button>
         <button className={quiet} disabled={!ask || !!busy} onClick={() => model("challenge", "/api/brief/challenge", {})}>Challenge the brief</button>
         {!ask && <span data-why-not className="text-[12px] text-fg3">{why}</span>}
       </div>
@@ -150,7 +151,7 @@ export function Concepts({ board, info, reload, focus }: { board: Board; info: A
           {board.critiques.filter((c) => c.role === "creative_developer").map((c) => (
             <div key={c.id} data-challenge={c.id} data-focused={c.id === focus || undefined}
               className={`rounded border bg-s1 p-3 text-[12px] ${c.id === focus ? "border-accent" : "border-line"}`}>
-              <div className="text-fg">{c.verdict} · {c.stage}: {c.summary}</div>
+              <div className="text-fg">{challengeLabel(c.verdict, c.stage)}: {c.summary}</div>
               {c.findings.map((f, i) => <div key={i} className="mt-1 text-fg2">{f.observation} {f.audience_impact} {f.implication} <span className="text-fg">{f.recommendation}</span></div>)}
               <div className="mt-1 text-fg3">A model&apos;s argument for you to weigh. It changed nothing.</div>
             </div>
