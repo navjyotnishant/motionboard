@@ -166,6 +166,31 @@ def set_emotion(conn, project, actor, arc: dict, if_updated_at=None) -> dict:
     return {**res, **summary(row)}
 
 
+IDEA_LIMIT = 1500
+
+
+def set_idea(conn: sqlite3.Connection, project: dict, actor: Actor, text: str,
+             if_updated_at: str | None = None) -> dict:
+    """The creator sets the project's idea. The project and the brief's supplied identity change together, in one
+    transaction: an approved brief gets a revision (the approved version keeps the idea it was approved with)."""
+    idea = (text or "").strip()
+    if len(idea) > IDEA_LIMIT:
+        raise MbError("INVALID_INPUT", f"an idea is at most {IDEA_LIMIT} characters")
+    pid = project["id"]
+    before = project.get("idea") or ""
+
+    def put(body: dict) -> None:
+        body.setdefault("identity", {}).setdefault("supplied", {})["idea"] = idea
+        repo.update(conn, "project", pid, {"idea": idea}, actor)
+
+    if not store.brief_led(conn, pid):
+        with repo.tx(conn):
+            repo.update(conn, "project", pid, {"idea": idea, "updated_at": repo.now()}, actor)
+        return {"idea": idea, "previous": before, "brief": None}
+    _, row = mutate(conn, {**project, "idea": idea}, actor, put, if_updated_at)
+    return {"idea": idea, "previous": before, "brief": summary(row)}
+
+
 def emotion_view(conn: sqlite3.Connection, project: dict, body: dict) -> dict:
     """The arc beside what was measured, each labelled for what it is. A stage's time range is the creator's when
     they confirmed the stage, otherwise Motionboard's reading; neither is ever a measured marker."""

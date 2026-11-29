@@ -81,6 +81,11 @@ Fail closed: the surface checks that the installed command offers these flags be
 | `mb brief resolve -p ID --entry Q [--by E]` | The creator closes an open question, optionally naming the entry that answers it. | `entry` |
 | `mb brief remove -p ID --entry E` | Removes an entry from the open draft. | |
 | `mb brief emotion -p ID --file arc.json` | Sets the emotional architecture as the creator's (start, stages, peak, resolution, aftertaste). | `emotion` |
+| `mb brief idea -p ID --text T [--if-updated-at TS]` | *(2026-11-29)* The creator sets the project's idea. The project and the brief's `identity.supplied.idea` change in one transaction; an approved brief gets a revision. Empty text clears it. Without a brief, only the project changes. | `idea`, `previous`, `brief` |
+| `mb brief suggest -p ID --for field --section S [--kind K] [--aspect A] [--draft T]` | *(2026-11-29)* The prompt for one field suggestion, or an enhancement of the creator's draft. Writes nothing. Refuses without consent. | `prompt`, `reply_shape`, `section`, `field_kind`, `aspect`, `mode`, `sends`, `disclosure` |
+| `mb brief suggest -p ID --for idea [--draft T]` | The prompt to enhance the idea (the draft, else the saved idea), or to suggest one when it is empty. Works before a brief exists (the idea belongs to the project); field and emotion suggestions refuse with `NOT_FOUND` until `mb brief start`. | `prompt`, `original`, `mode`, ... |
+| `mb brief suggest -p ID --for emotion` | The prompt for a proposed emotional architecture. | `prompt`, `segment_s`, ... |
+| `mb brief suggest ... --reply FILE` | The same arguments plus the model's reply: checks consent again and checks the reply against the requested suggestion. Writes nothing. | field: `section`, `field_kind`, `aspect`, `text`, `reasoning`; idea: `original`, `idea`, `kept`, `changed`, `reasoning`; emotion: `arc` (the `mb brief emotion` shape), `reasoning`, `times`, `dropped_times` |
 | `mb brief show -p ID [--version N] [--pending] [--markdown]` | The approved brief, a version, or the open one. | `body` or `markdown`, `status`, `pending` |
 | `mb brief check -p ID` | What blocks approval, every unconfirmed entry, every open question. | `errors`, `unconfirmed`, `open_questions` |
 | `mb brief submit -p ID` / `mb brief send-back -p ID --note T` | Draft to review and back. | `status` |
@@ -129,6 +134,16 @@ Creator-path commands that change an entry accept `--if-updated-at TS` and refus
 - `approve` refuses unless `intention` has a confirmed entry and `audience` has a confirmed entry with `aspect = experience`. Rejected entries do not count.
 - `approve` reports `changes` from the previous version (entries added, removed and changed by section, including provenance and kind changes), every entry still unconfirmed and every open question.
 - When an Art Direction Bible exists, `approve` reports under `bible` the Bible version, the brief version it was built on, and which changed brief sections its identity drew from. It changes nothing in the Bible.
+
+**Suggestions the creator asks for (2026-11-29)**
+
+- `suggest` is a preview path, apart from `prompt` and `ingest`: it stores nothing (no entry, no version, no turn, no idea) whether it builds the prompt or checks a reply. The creator keeps a suggestion only with `set`, `idea` or `emotion`, which are creator-path commands.
+- Saving a suggestion takes `--if-updated-at` with the version's timestamp from when the suggestion was asked for (`set`, `idea`, `emotion`), so a brief changed in the meantime is reported as a conflict, not saved over.
+- The section, kind and aspect come from the request. A reply cannot change them; extra keys in a reply (a claimed provenance, another section) are ignored.
+- Field sections: `intention`, `audience`, `metaphor`, `characters`, `boundaries`, `preferences`, `production`, `rationale`. `boundaries`, `preferences` and `production` need the creator's selected `--kind`; `audience` and `metaphor` take an optional `--aspect`; the others take neither.
+- Consent is checked when the prompt is built and again when the reply is checked, so a reply that arrives after a pause or withdrawal is refused (`CONSENT_REQUIRED`).
+- A reply that is not a JSON object, lacks the shape, or is too long is refused with `INVALID_INPUT`. An arc needs 2 to 8 labelled stages and exactly one peak, and must pass the rules of `mb brief emotion`; a stage time outside the working segment, or an empty range, is dropped and listed in `dropped_times`, and kept times are reported as a reading of the sung lines, not a measured marker.
+
 
 Reports of `prompt` and `ingest` state in `not_verified` that interpretations are not facts and that reply quality was not checked.
 
@@ -202,3 +217,12 @@ No `shots` field exists; one is dropped if sent (research R11). No field can set
 ```
 
 Stored as a review. It changes no entry and no concept.
+
+### Suggestion reply shapes (2026-11-29)
+
+```json
+{"text": "the entry", "reasoning": "what it rests on"}
+{"idea": "two to four sentences", "kept": "what of the creator's intent it keeps", "changed": "what it sharpens", "reasoning": "..."}
+{"start": "...", "stages": [{"label": "...", "change": "...", "peak": false, "from": null, "to": null}],
+ "resolution": {"type": "resolved|unresolved|open", "text": "..."}, "aftertaste": "...", "reasoning": "..."}
+```

@@ -31,6 +31,10 @@ mb brief ingest -p $P --kind discover --reply-to 1 --file engine/tests/fixtures/
 mb brief check -p $P                        # what is unconfirmed, what blocks approval
 mb draft -p $P --mode two-lovers --look origami      # refused: the brief is not approved
 mb brief approve -p $P
+mb brief suggest -p $P --for field --section audience --aspect who   # a prompt only; writes nothing
+mb brief suggest -p $P --for idea --draft "he keeps the light on"      # enhance an unsaved idea
+mb brief suggest -p $P --for emotion --reply reply.json                # check a reply; still writes nothing
+mb brief idea -p $P --text "he keeps the light on, until he does not" # the creator's save: project and brief together
 mb brief show -p $P --markdown
 mb art seed -p $P --from-brief --out /tmp/art-seed.json
 ```
@@ -48,6 +52,9 @@ mb art seed -p $P --from-brief --out /tmp/art-seed.json
 9. Reload at any step: the conversation and the brief are as left. Run `mb brief show` in a terminal: the same state.
 10. Pause, then resume. Withdraw consent: the conversation and the brief stay and are editable by hand; no call is made. Allow again: discovery continues from the same message.
 11. Export the project and import it: the consent panel appears again.
+12. *(2026-11-29)* Beside Creative intention, click **AI suggest**: a suggestion appears, not saved. Regenerate it, edit it, **Add as mine**: it is a confirmed entry. In Boundaries, choose "avoid", type a draft and click **AI enhance**: the draft stays in the field until you choose **Replace my text in the field**.
+13. In Project identity, click **Enhance idea**: your idea beside the enhanced one. **Keep original** changes nothing; **Use enhanced idea**, then **Save idea**, changes the project and the brief together (a revision if the brief was approved).
+14. Click **AI suggest an arc**, then **Edit and use**: change a stage and **Save as mine**. Pause consent: every AI button is disabled with the reason.
 
 ## Compatibility check
 
