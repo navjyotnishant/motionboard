@@ -153,3 +153,59 @@ def test_the_docs_and_the_crew_consent_step_say_the_same_as_the_engine():
                  "relative paths that end in a file name", "`lyrics-v2.txt`", "`plates/inbox`", "not a guarantee"):
         assert kind in guide, kind
     assert "audio, images, video or any other media file" in guide and "never gives (audio, images, video" in step
+
+
+SPEC = __import__("pathlib").Path(__file__).resolve().parents[3] / "specs" / "004-creative-briefing"
+
+
+def _claims(text: str) -> str:
+    """The text's own claims: a dated clarification note and quoted old wording are left out, since they cite the
+    wording that was corrected."""
+    return re.sub(r'"[^"\n]*"', "", re.sub(r"\*\(Clarified 2026-11-28:[^)]*\)\*", "", text))
+
+
+def _requirement(spec: str, rid: str) -> str:
+    return next(line for line in spec.splitlines() if line.startswith(f"- **{rid}**"))
+
+
+def test_the_active_feature_004_contracts_match_the_engine():
+    cli = (SPEC / "contracts" / "cli.md").read_text()
+    rows = dict(re.findall(r"^\| ([^|\n]+?) \| ([^|\n]+?) \|$", cli, re.M))
+    assert [k for k, v in rows.items() if v == "never"] == MEDIA, "never in the sends table is exactly the manifest's"
+    assert rows["Local file paths and the project folder"].startswith("filtered: removed from the text wherever")
+    assert "may be sent as written" in rows["Local file paths and the project folder"]
+    assert rows["Passwords, API keys or tokens typed into text"].startswith("not detected:")
+    assert "assist.disclosure()" in cli and "`disclosure`" in cli
+    spec = (SPEC / "spec.md").read_text()
+    fr044, fr054, sc012 = (_requirement(spec, r) for r in ("FR-044", "FR-054", "SC-012"))
+    for said in ("MUST NOT be sent", "not a guarantee", "bare file name", "relative folder with no file name",
+                 "keys or session token", "keep them out"):
+        assert said in fr044, said
+    assert "FR-044" in fr054 and "disclosure" in fr054
+    for name, text in (("FR-044", fr044), ("FR-054", fr054), ("SC-012", sc012), ("contracts/cli.md", cli),
+                       ("contracts/handoff.md", (SPEC / "contracts" / "handoff.md").read_text()),
+                       ("quickstart.md", (SPEC / "quickstart.md").read_text())):
+        assert not PATH_PROMISE.search(_claims(text)), name
+    assert "keep passwords, API keys and tokens out of it" in (SPEC / "contracts" / "handoff.md").read_text()
+
+
+def test_the_claims_filter_leaves_out_only_citations():
+    assert PATH_PROMISE.search(_claims("The bundle holds no local file path that is sent."))
+    cited = 'It said "no file path is ever sent". *(Clarified 2026-11-28: no path sent.)*'
+    assert not PATH_PROMISE.search(_claims(cited))
+
+
+def test_the_feature_004_history_is_kept_with_a_dated_clarification():
+    research = (SPEC / "research.md").read_text()
+    tasks = (SPEC / "tasks.md").read_text()
+    # the original decisions and tasks are still there, word for word
+    assert "never a local file path, never a key. This feature has no option to send them." in research
+    assert "It contains no local file path and no media." in research
+    assert "with no local file path and no media; `mb brief context` uses the same check" in tasks
+    for doc, pointers in ((research, 2), (tasks, 3)):
+        assert doc.count("*(Clarified 2026-11-28: see the clarification at the end of this file.)*") == pointers
+        tail = doc[doc.index("## Clarification, 2026-11-28: paths and credentials"):]
+        for said in ("assist.disclosure()", "may remain" if doc is tasks else "may be sent as written",
+                     "credentials typed into text" if doc is tasks else "cannot detect a password"):
+            assert said in tail, said
+        assert not PATH_PROMISE.search(_claims(tail))

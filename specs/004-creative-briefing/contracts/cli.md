@@ -23,8 +23,8 @@ One policy and one consent state for every Motionboard-controlled AI workflow of
 | `mb assist -p ID --allow` | Records the creator's consent for this project, after they were shown what is sent. | same |
 | `mb assist -p ID --decline` | Declines, or withdraws consent given earlier. Nothing saved is deleted. | same |
 | `mb assist -p ID --pause` / `--resume` | Pauses or resumes assisted calls. | same |
-| `mb assist check -p ID` | For skills and scripts: succeeds when consent is active, otherwise fails with `CONSENT_REQUIRED` and lists what would be given to the model. Never prompts and never changes state. | `assist`, `paused`, `sends` |
-| `mb assist context -p ID --for ROLE` | The only way a skill obtains project material. Refuses with `CONSENT_REQUIRED` unless consent is active. Returns a text-only bundle for that role: title, idea, format, lyrics text, measured song numbers, the approved brief, the approved Bible as text, storyboard text fields. No media; recognisable local paths are filtered out (not guaranteed for a bare file name or a relative folder with no file name; see `assist.disclosure()`). | `material`, `sends`, `role` |
+| `mb assist check -p ID` | For skills and scripts: succeeds when consent is active, otherwise fails with `CONSENT_REQUIRED` and lists what would be given to the model. Never prompts and never changes state. | `assist`, `paused`, `sends`, `disclosure` |
+| `mb assist context -p ID --for ROLE` | The only way a skill obtains project material. Refuses with `CONSENT_REQUIRED` unless consent is active. Returns a text-only bundle for that role: title, idea, format, lyrics text, measured song numbers, the approved brief, the approved Bible as text, storyboard text fields. No media; recognisable local paths are filtered out (not guaranteed for a bare file name or a relative folder with no file name; see `assist.disclosure()`). | `material`, `sends`, `disclosure`, `role` |
 
 - `mb brief prompt` and `mb concepts prompt` run the same check and refuse with `CONSENT_REQUIRED` unless `assist` is `allowed` and the project is not paused. The report lists what would be sent. No prompt text is returned on refusal.
 - Declining or pausing changes nothing else: the conversation, the brief, the concepts and the references stay, and the brief stays editable by hand with every creator command.
@@ -36,7 +36,7 @@ One policy and one consent state for every Motionboard-controlled AI workflow of
 - One active consent covers every workflow of the project. `check` and the gated commands never ask; a skill asks only when `check` fails, and not again while consent is active.
 - `mb brief context` uses the same check as `mb assist context` and the prompt commands.
 - ROLE is one of `writer`, `composer`, `emotion-editor`, `director`, `production-designer`, `cinematographer`, `editor`, `creative-development`.
-- `sends` is the manifest of a prompt: each kind of content and whether it is included.
+- `sends` is the manifest of a prompt: each kind of content and whether it is included. `disclosure` comes with it: what is never sent, what is filtered, what the filter cannot catch, and what the creator must keep out of their text.
 
 | Content | In a prompt |
 |---|---|
@@ -48,7 +48,10 @@ One policy and one consent state for every Motionboard-controlled AI workflow of
 | Reference notes and links (the creator's text) | yes |
 | Song audio, any audio file | never |
 | Reference images, plates, clips, any media file | never |
-| File paths, the project folder, keys or tokens | never |
+| Local file paths and the project folder | filtered: removed from the text wherever they can be recognised; a bare file name or a relative folder with no file name may be sent as written |
+| Passwords, API keys or tokens typed into text | not detected: sent as written if the creator typed them; Motionboard never adds its own keys or session token |
+
+`never` means guaranteed by construction: no prompt or bundle reads audio or another media file. Path filtering is not a guarantee, and typed credentials cannot be detected, so neither is listed as `never`. The canonical wording is `assist.disclosure()` (`never`, `filtered`, `limits`, `caution`), reported as `disclosure` next to every `sends` manifest, refusals included (clarified 2026-11-28).
 
 There is no option in this feature to send audio or images. The manifest is shown to the creator by default, and the complete prompt of the next call can be inspected (`mb brief prompt` returns it; the Studio shows it on request).
 
