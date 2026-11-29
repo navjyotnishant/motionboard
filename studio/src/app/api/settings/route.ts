@@ -1,5 +1,5 @@
 import { connection, NextResponse } from "next/server";
-import { DB_PATH, ENGINE_ROOT, MB_HOME, PROJECTS_ROOT } from "@/lib/config";
+import { CONFIG_FILE, DB_PATH, ENGINE_ROOT, MB_HOME, PROJECTS_ROOT } from "@/lib/config";
 import { parseJson, raw } from "@/lib/db";
 
 export async function GET() {
@@ -13,6 +13,6 @@ export async function GET() {
     .map((a) => ({ ...a, config: parseJson(a.config, {}) }));
   return NextResponse.json({
     guards, active: parseJson<string>(active?.value, "balanced"), adapters,
-    paths: { home: MB_HOME, db: DB_PATH, projects: PROJECTS_ROOT, engine: ENGINE_ROOT },
+    paths: { home: MB_HOME, db: DB_PATH, projects: PROJECTS_ROOT, engine: ENGINE_ROOT, settings: CONFIG_FILE },
   });
 }
