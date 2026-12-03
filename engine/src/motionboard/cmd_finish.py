@@ -10,7 +10,7 @@ from motionboard import assets, projects
 from motionboard.cli import JsonOpt, app, run
 from motionboard.config import ACTOR
 from motionboard.db import repo
-from motionboard.finish import assemble, metadata
+from motionboard.finish import assemble, metadata, sfx
 from motionboard.finish import deliver as deliver_mod
 from motionboard.finish import overlay as packs
 from motionboard.guard import presets
@@ -28,6 +28,13 @@ def _tail_audio(p: dict, workdir: Path, tail: float) -> Path:
     seg = projects.segment_audio(p)
     song, start, end = p.get("song_path"), p.get("segment_start"), p.get("segment_end")
     if not song or start is None or end is None or not Path(song).exists():
+        return seg
+    probe = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0",
+                            str(song)], capture_output=True, text=True)
+    try:
+        if float(probe.stdout.strip()) < float(end) + 0.5:  # nothing after the segment to play under the end card
+            return seg
+    except ValueError:
         return seg
     workdir.mkdir(parents=True, exist_ok=True)
     out = workdir / "audio_tail.wav"
@@ -72,6 +79,18 @@ def theme(
         r.data = {"theme": th, "pack": mode.animation if mode else None, "pack_keys": keys}
 
     run("mb theme", as_json, go)
+
+
+def _quiet_from(audio: Path, cut_end: float, floor_db: int = -45, slack: float = 0.4) -> float | None:
+    """Where the music falls silent for good, when that is before the cut ends (MOT-184). None when it plays on."""
+    res = subprocess.run(["ffmpeg", "-v", "info", "-i", str(audio), "-af",
+                          f"silencedetect=noise={floor_db}dB:d=0.3", "-f", "null", "-"], capture_output=True, text=True)
+    starts = [float(x.split("silence_start:")[1].split()[0]) for x in res.stderr.splitlines() if "silence_start:" in x]
+    ends = [x for x in res.stderr.splitlines() if "silence_end:" in x]
+    if not starts or len(ends) >= len(starts):  # every silence ends again, or none at all
+        return None
+    last = starts[-1]
+    return last if last < cut_end - slack else None
 
 
 def _active_clips(conn, shots: list[dict]) -> list[Path]:
@@ -138,9 +157,24 @@ def finish(
             r.verified.append(f"animation pack '{pack_name}' rendered ({cfg['duration']} s)")
         else:
             r.not_verified.append("no animation pack used")
-        audio = _tail_audio(p, outdir / "finish", tail) if tail > 1.5 else projects.segment_audio(p)
+        # The music plays on under the end card and fades, wherever the song runs past the segment (MOT-184).
+        audio = _tail_audio(p, outdir / "finish", tail)
+        if audio == projects.segment_audio(p):
+            r.not_verified.append(f"the song ends with the segment, so the {tail:.1f} s end card is silent; make "
+                                  "the bed a few seconds longer than the cut")
+        cut_end = float(shots[-1]["end"])
+        quiet = _quiet_from(audio, cut_end)
+        if quiet is not None:
+            r.not_verified.append(f"the music goes quiet at {quiet:.1f} s, {cut_end - quiet:.1f} s before the cut "
+                                  "ends: the last shots play without music; make the bed longer (mb music "
+                                  "--seconds) or analyse an earlier segment")
+        sounds = sfx.cues(shots, outdir / "finish" / "sfx")
+        if sounds:
+            r.verified.append(f"{len(sounds)} sound effect(s) mixed under the music at their cues")
+            r.not_verified.append("sound effects are synthesised; their level against the music is not checked "
+                                  "by ear")
         plan = assemble.build(shots, clips, audio, final, p["aspect"], 24, overlay_mp4, matte_mp4,
-                              tail)
+                              tail, sounds=sounds)
         res = subprocess.run(plan.cmd, capture_output=True, text=True)
         if res.returncode != 0:
             raise MbError("INTERNAL", f"ffmpeg assemble failed: {res.stderr.strip()[-800:]}")
@@ -212,3 +246,45 @@ def deliver(
         r.not_verified.append("posting is not done by Motionboard")
 
     run("mb deliver", as_json, go)
+
+
+@app.command()
+def cut(
+    project: str = ProjectOpt,
+    as_json: bool = JsonOpt,
+) -> None:
+    """Preview cut: the takes in use, in board order, with the music and sound effects, before clip approval.
+    No grade, no animation pack, small and quick, for the creator to watch in Motionboard."""
+
+    def go(conn, r):
+        p = projects.get(conn, project)
+        r.project = p["id"]
+        board.require_gates(conn, p["id"], "storyboard")
+        shots = [dict(x) for x in conn.execute("SELECT * FROM shot WHERE project_id = ? ORDER BY ord", (p["id"],))]
+        missing = [s["ord"] for s in shots if not assets.active(conn, s["id"], "clip")]
+        if missing:
+            raise MbError("INVALID_INPUT", f"shots without a take yet: {', '.join(map(str, missing))}",
+                          hint="mb clips, then mb worker")
+        clips = _active_clips(conn, shots)
+        outdir = Path(p["folder"]) / "out"
+        outdir.mkdir(parents=True, exist_ok=True)
+        out = outdir / "preview-cut.mp4"
+        sounds = sfx.cues(shots, outdir / "finish" / "sfx")
+        plan = assemble.build(shots, clips, _tail_audio(p, outdir / "finish", 1.5), out, p["aspect"], 24,
+                              tail=1.5, grain=0, crf=26, sounds=sounds)
+        cmd = plan.cmd
+        cmd[cmd.index("-preset") + 1] = "veryfast"
+        res = subprocess.run(cmd, capture_output=True, text=True)
+        if res.returncode != 0:
+            raise MbError("INTERNAL", f"ffmpeg preview failed: {res.stderr.strip()[-800:]}")
+        from motionboard.quality import takes
+
+        flags = takes.open_flags(conn, p["id"])
+        r.data = {"video": str(out), "shots": len(shots), "sounds": len(sounds), "take_flags": flags}
+        r.verified.append(f"preview of {len(shots)} takes in board order with the music, "
+                          f"{plan.duration:.1f} s")
+        r.not_verified += flags
+        r.not_verified.append("a preview has no grade, animation pack or end card; mb finish makes the real cut")
+        r.next = f"watch it, then mb review --project {p['id']} --kind clip per shot"
+
+    run("mb cut", as_json, go)

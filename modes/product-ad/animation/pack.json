@@ -1,0 +1,45 @@
+{
+  "name": "product-ad",
+  "title": "Product Ad: brand title, tagline and credit end card",
+  "version": "1.0.0",
+  "licence": "PolyForm-Noncommercial-1.0.0",
+  "origin": "Motionboard original, Dec 2026",
+  "aspects": [
+    "9:16",
+    "16:9"
+  ],
+  "layers": {
+    "matte": {
+      "file": "matte.html",
+      "blend": "multiply"
+    },
+    "overlay": {
+      "file": "overlay.html",
+      "blend": "screen"
+    }
+  },
+  "cover": "cover.html",
+  "tail_seconds": 2.5,
+  "theme_keys": {
+    "brand": "brand name over the hero shot",
+    "tagline": "one line under the brand",
+    "url": "optional web address",
+    "credit": "on (default) or off: the 'Made with Motionboard' credit in the tail",
+    "title_y": "optional, 0 to 1 from the top (default 0.17)",
+    "colors": "optional overrides: ivory, gold as [r,g,b]"
+  },
+  "inputs": [
+    "duration",
+    "width",
+    "height",
+    "lines",
+    "cuts",
+    "beats",
+    "downbeats",
+    "theme"
+  ],
+  "fonts": [
+    "Cormorant Garamond (OFL 1.1)"
+  ],
+  "notes": "Make two deliveries for a real product: one with the credit for showcases, one with credit=off. No follow or subscribe ask."
+}

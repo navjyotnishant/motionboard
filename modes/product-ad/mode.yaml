@@ -1,0 +1,33 @@
+kind: mode
+slug: product-ad
+name: Product Ad
+summary: A short ad in story beats that ends on a close-up of the product with the brand name, tagline and an optional "Made with Motionboard" credit. Board-timed shots (give each a length) suit cut-on-action sequences.
+animation: product-ad
+characters: []
+lip_sync: never
+rhythm:
+  unit: beats
+  beats_per_shot: 4
+  min_shot_s: 1.5
+  max_shot_s: 4.0
+pattern:
+  - role: hook
+    visual: "{world}, an everyday moment that sets up the problem"
+    action: "one small movement that shows the problem"
+    camera: "medium, locked off"
+    has_figure: false
+  - role: turn
+    visual: "the product arrives in {world}"
+    action: "the product is picked up"
+    camera: "close-up, slow push in"
+    has_figure: false
+  - role: payoff
+    visual: "{world} after the change, brighter"
+    action: "the change shows in one clear movement"
+    camera: "medium, locked off"
+    has_figure: false
+  - role: hero
+    visual: "close-up product hero shot in {world}, empty space at the top for the brand name"
+    action: "light moves slowly across the product"
+    camera: "close-up, very slow push in"
+    has_figure: false
