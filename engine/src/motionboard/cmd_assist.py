@@ -27,18 +27,24 @@ def assist_main(ctx: typer.Context,
                 decline: bool = typer.Option(False, "--decline", help="The creator declines or withdraws"),
                 pause: bool = typer.Option(False, "--pause", help="Stop assisted calls for now"),
                 resume: bool = typer.Option(False, "--resume", help="Resume assisted calls"),
+                allow_visual: bool = typer.Option(False, "--allow-visual",
+                                                  help="The creator lets the crew look at plates and take frames"),
+                revoke_visual: bool = typer.Option(False, "--revoke-visual", help="Images and video stay with the "
+                                                   "creator again"),
                 note: str = typer.Option("", "--note", help="The creator's instruction, in their words"),
                 as_json: bool = JsonOpt) -> None:
     """Show or change a project's consent. With no action, shows the state."""
     if ctx.invoked_subcommand is not None:
         return
-    actions = [n for n, on in (("allow", allow), ("decline", decline), ("pause", pause), ("resume", resume)) if on]
+    actions = [n for n, on in (("allow", allow), ("decline", decline), ("pause", pause), ("resume", resume),
+                               ("allow-visual", allow_visual), ("revoke-visual", revoke_visual)) if on]
 
     def go(conn, r):
         if not project:
             raise MbError("INVALID_INPUT", "mb assist needs --project")
         if len(actions) > 1 or (actions and status):
-            raise MbError("INVALID_INPUT", "give one of --status, --allow, --decline, --pause, --resume")
+            raise MbError("INVALID_INPUT", "give one of --status, --allow, --decline, --pause, --resume, "
+                          "--allow-visual, --revoke-visual")
         p = projects.get(conn, project)
         r.project = p["id"]
         st = assist.change(conn, p, actions[0], ACTOR(), note) if actions else assist.state(conn, p["id"])
@@ -50,6 +56,8 @@ def assist_main(ctx: typer.Context,
         r.verified.append("AI assistance is active for this project: one consent covers the Studio, the command "
                           "line and the chat skills" if st["active"] else "AI assistance is not active; everything "
                           "can still be written by hand")
+        r.verified.append("visual review is allowed: the crew may look at " + assist.VISUAL_SENDS if st["visual"]
+                          else "visual review is off: images and video stay with the creator")
         r.not_verified.append(assist.disclosure_line()
                               + " (the engine's prompts and bundles do this, not this setting)")
 
@@ -57,15 +65,19 @@ def assist_main(ctx: typer.Context,
 
 
 @assist_app.command("check")
-def assist_check(project: str = ProjectOpt, as_json: bool = JsonOpt) -> None:
+def assist_check(project: str = ProjectOpt,
+                 visual: bool = typer.Option(False, "--visual", help="Also require visual review consent"),
+                 as_json: bool = JsonOpt) -> None:
     """For skills and scripts: succeeds when consent is active. Never asks and never changes anything."""
 
     def go(conn, r):
         p = projects.get(conn, project)
         r.project = p["id"]
-        st = assist.require(conn, p, "context")
-        r.data = {"assist": st["assist"], "paused": st["paused"], **assist.sends("context")}
+        st = assist.require_visual(conn, p) if visual else assist.require(conn, p, "context")
+        r.data = {"assist": st["assist"], "paused": st["paused"], "visual": st["visual"], **assist.sends("context")}
         r.verified.append("consent is active; do not ask the creator again")
+        if visual:
+            r.verified.append("visual review is allowed for " + assist.VISUAL_SENDS)
 
     run("mb assist check", as_json, go)
 
@@ -87,3 +99,48 @@ def assist_context(project: str = ProjectOpt,
                 "brief_note", "this project has none"))
 
     run("mb assist context", as_json, go)
+
+
+@assist_app.command("frames")
+def assist_frames(project: str = ProjectOpt,
+                  shot: int = typer.Option(..., "--shot", help="Shot number"),
+                  kind: str = typer.Option("clip", "--kind", help="plate, or clip (the plate and frames of the take "
+                                           "in use)"),
+                  as_json: bool = JsonOpt) -> None:
+    """Images the crew may look at to review a shot: refuses without visual review consent."""
+    import subprocess
+    from pathlib import Path
+
+    from motionboard import assets
+    from motionboard.storyboard import board
+
+    def go(conn, r):
+        p = projects.get(conn, project)
+        r.project = p["id"]
+        assist.require_visual(conn, p)
+        s = board.shot_by_ord(conn, p["id"], shot)
+        out = []
+        plate = assets.active(conn, s["id"], "plate")
+        if plate and plate["path"] and Path(plate["path"]).exists():
+            out.append({"what": "plate", "path": plate["path"]})
+        if kind == "clip":
+            clip = assets.active(conn, s["id"], "clip")
+            if not clip or not clip["path"] or not Path(clip["path"]).exists():
+                raise MbError("INVALID_INPUT", f"shot {shot} has no take in use")
+            d = Path(p["folder"]) / "out" / "review" / f"shot-{shot:02d}"
+            d.mkdir(parents=True, exist_ok=True)
+            dur = float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of",
+                                        "csv=p=0", clip["path"]], capture_output=True, text=True).stdout or 0)
+            for f in (0.05, 0.25, 0.5, 0.75, 0.97):
+                t = round(dur * f, 2)
+                img = d / f"t{int(f * 100):02d}.jpg"
+                subprocess.run(["ffmpeg", "-v", "error", "-y", "-ss", f"{t:.2f}", "-i", clip["path"], "-frames:v",
+                                "1", "-vf", "scale=-2:640", "-q:v", "4", str(img)], capture_output=True)
+                if img.exists():
+                    out.append({"what": f"take frame at {t:.2f} s", "path": str(img)})
+        r.data = {"shot": shot, "images": out}
+        r.verified.append(f"{len(out)} image(s) for review; visual review is allowed for this project")
+        r.not_verified.append("frames are samples: motion between them is not seen; the take check and the "
+                              "creator's watch cover that")
+
+    run("mb assist frames", as_json, go)

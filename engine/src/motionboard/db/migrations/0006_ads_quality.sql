@@ -14,3 +14,9 @@ CREATE TABLE take_check (
     accepted   INTEGER NOT NULL DEFAULT 0
 );
 CREATE INDEX take_check_shot ON take_check(shot_id);
+
+-- Visual review consent (asked separately from text assistance): with visual = 1 the crew may look at this
+-- project's plates and frames from its takes, to review them. Off unless the creator says yes.
+ALTER TABLE project_assist ADD COLUMN visual INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE project_assist ADD COLUMN visual_at TEXT;
+ALTER TABLE project_assist ADD COLUMN visual_note TEXT NOT NULL DEFAULT '';
