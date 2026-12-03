@@ -8,7 +8,7 @@
 ![Version 0.6.1](https://img.shields.io/badge/version-0.6.1-orange)
 ![Video models: LTX-2.3, LTX-2.5](https://img.shields.io/badge/video%20models-LTX--2.3%20%C2%B7%20LTX--2.5-green)
 
-[Start here](#start-here) · [Why](#why-motionboard) · [How it works](#how-it-works) · [Proof](#proof-the-first-real-productions) · [Free to learn](#free-to-learn) · [Install](#install) · [Docs](#docs)
+[Website](https://motionboard.njlabs.dev) · [Start here](#start-here) · [Why](#why-motionboard) · [How it works](#how-it-works) · [Proof](#proof-the-first-real-productions) · [Free to learn](#free-to-learn) · [Install](#install) · [Docs](#docs)
 
 https://github.com/user-attachments/assets/d171b3b7-4e39-4a7e-8ed2-088020a57247
 
@@ -217,7 +217,7 @@ The installer checks your Mac and tools, installs the engine, the `mb` command, 
 
 - Apple Silicon Mac, macOS 14 or later, 32 GB of memory or more. Video rendering needs Apple Silicon today (the MLX backend); the rest of the engine also runs on Linux.
 - uv, ffmpeg 7 or later, Node 20 or later, git.
-- Free disk: about 45 GB for LTX-2.3 and its text encoder, about 44 GB more for LTX-2.5, and about 10 GB for ACE-Step if you want local music.
+- Free disk: about 45 GB for LTX-2.3 and its text encoder, about 44 GB more for LTX-2.5, and about 17 GB for ACE-Step 1.5 if you want local music (see [Music](docs/music.md)).
 - Claude Code or the Claude app, if you use the crew skills.
 
 ---
@@ -277,6 +277,7 @@ Full rules: [.specify/memory/constitution.md](.specify/memory/constitution.md).
 | [Art direction](docs/art-direction.md) | The Art Direction Bible, versions and approval, references, motion grammar, prompt composition, reviews |
 | [Plate adapters](docs/adapters.md) | Connect any image source: your files, a local model, an HTTP API, an MCP tool |
 | [Memory guard](docs/guard.md) | Presets, limits and what happens when a render is stopped |
+| [Music](docs/music.md) | The optional local music model: install, `mb music`, prompts and memory |
 | [Licences](docs/licenses.md) | Code, animation packs, fonts and model licences |
 
 ## Layout
@@ -296,7 +297,6 @@ specs/            Spec Kit specs, plans and tasks
 
 ## Roadmap
 
-- `mb compose`: drive ACE-Step from the engine, under the memory guard.
 - Each shot's prompt carries how its line is sung (painful, joyful, still).
 - A visual continuity check that compares plates against the approved Bible and each character's references (today it is a review by eye).
 - Several shots in one LTX-2.5 pass, and its add-ons (detail refine, slow motion, cinemagraph).

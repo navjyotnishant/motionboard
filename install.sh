@@ -152,6 +152,21 @@ if [ "$MAC" = 1 ]; then
       "the detail add-on for LTX-2.5. It lets the second pass run at full resolution so faces stay sharp. Only useful with LTX-2.5." \
       "" 1
     note "demucs (vocal isolation) downloads its own small model (about 0.3 GB) the first time a lip-sync shot needs it. It pulls the voice out of the mix so lip-sync follows the singer, not the drums."
+
+    step "6b. Music model (optional): ACE-Step 1.5"
+    ACE_DIR="${MB_ACESTEP_DIR:-$HOME/ACE-Step-1.5}"
+    if [ -x "$ACE_DIR/start_api_server_macos.sh" ] && [ -d "$ACE_DIR/.venv" ]; then
+      ok "ACE-Step 1.5 found: $ACE_DIR (use it with: mb music --prompt \"...\")"
+    else
+      echo "    What it does: makes songs with vocals from lyrics, or instrumental beds for promos and ads, locally on this Mac."
+      echo "    Size: about 1.2 GB of packages now and about 16 GB of weights on the first 'mb music' run. Licence: MIT (https://github.com/ACE-Step/ACE-Step-1.5)"
+      if ask "Install ACE-Step 1.5 to $ACE_DIR now (optional)?"; then
+        git clone --depth 1 https://github.com/ACE-Step/ACE-Step-1.5.git "$ACE_DIR" && (cd "$ACE_DIR" && uv sync --quiet) \
+          && ok "ACE-Step 1.5 installed in $ACE_DIR" || miss "could not install ACE-Step 1.5; see https://github.com/ACE-Step/ACE-Step-1.5"
+      else
+        note "skipped the music model. Later: run ./install.sh again, or see docs/music.md"
+      fi
+    fi
   fi
 fi
 

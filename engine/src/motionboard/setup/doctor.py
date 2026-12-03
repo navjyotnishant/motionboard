@@ -64,6 +64,11 @@ def check(probe_hyperframes: bool = True) -> dict:
                                          else "missing")
         if m.key == "demucs":
             status = "present" if tools["demucs (vocals extra)"] else "missing"
+        if m.key == "acestep":
+            from motionboard.music import acestep
+            status = ("present" if acestep.weights_present() else "installed, weights download on first use") \
+                if acestep.installed() else "missing"
+            snap = acestep.install_dir() if acestep.installed() else None
         if m.key == "whisper":
             status = "present" if find_snapshot(m.repo) else "missing"
         models.append({"key": m.key, "repo": m.repo, "role": m.role, "status": status, "approx_gb": m.approx_gb,

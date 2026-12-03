@@ -65,22 +65,23 @@ ACE-Step 1.5 is an open music model (MIT licence) that runs on Apple Silicon thr
 **Check and install (only on a clear yes):**
 
 ```bash
-ls ~/ACE-Step-1.5 2>/dev/null && echo installed
-# not installed: tell the creator it needs about 10 GB of disk, then on a yes:
-git clone https://github.com/ACE-Step/ACE-Step-1.5.git ~/ACE-Step-1.5
+mb setup --json        # the optional model "acestep": missing, installed, or present
+# missing: tell the creator it needs about 17 GB of disk (1.2 GB of packages now, about 16 GB of
+# weights on the first run), then on a yes run ./install.sh (step 6b) or:
+git clone --depth 1 https://github.com/ACE-Step/ACE-Step-1.5.git ~/ACE-Step-1.5
 cd ~/ACE-Step-1.5 && uv sync
 ```
 
-**Run it** with its macOS scripts, which select the MLX backend:
+**Run it** with `mb music`. It starts ACE-Step's local API server (MLX backend) when needed, saves the takes and stops the server again:
 
 ```bash
-cd ~/ACE-Step-1.5 && ./start_gradio_ui_macos.sh      # web UI; the creator can listen and pick there
-cd ~/ACE-Step-1.5 && ./start_api_server_macos.sh     # API on port 8001
+mb music --prompt "<producer's brief>" --seconds 30 --bpm 96 --key "G Major" --out <draft>/music-takes/take1.wav --json
+mb music --prompt "<style line>" --lyrics-file lyrics.txt --seconds 90 --takes 3 --out <draft>/music-takes/song.wav --json
 ```
 
-Read the server's own documentation for its API endpoints and parameters; do not guess them.
+The creator can also use ACE-Step's own web UI to listen and pick: `cd ~/ACE-Step-1.5 && ./start_gradio_ui_macos.sh`.
 
-**The memory guard does not cover it.** Never run ACE-Step while `mb worker` is rendering. Check `mb queue --json` first; pause or wait for the queue, and stop the ACE-Step server before clips start again.
+**The memory guard does not cover it.** `mb music` refuses with `BUSY` while a clip render is running; pause or wait for the queue. Never start clips while a take is still being made.
 
 **Write the request like a producer's brief:**
 
