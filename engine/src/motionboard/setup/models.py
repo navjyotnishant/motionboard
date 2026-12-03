@@ -69,6 +69,17 @@ CATALOG: list[ModelEntry] = [
         required_for="clean lip-sync", optional=True, notes=["Install the engine extra: uv sync --extra vocals"],
     ),
     ModelEntry(
+        key="acestep", repo="(ACE-Step 1.5, installed separately)",
+        role="local music model: songs and instrumental beds (optional)",
+        licence="MIT", licence_url="https://github.com/ACE-Step/ACE-Step-1.5/blob/main/LICENSE", approx_gb=17.0,
+        required_for="mb music", optional=True,
+        notes=["Install: ./install.sh and say yes to the music model, or:",
+               "git clone --depth 1 https://github.com/ACE-Step/ACE-Step-1.5.git ~/ACE-Step-1.5",
+               "cd ~/ACE-Step-1.5 && uv sync",
+               "About 1.2 GB of packages now and about 16 GB of weights on the first mb music run.",
+               "Not covered by the memory guard: mb music refuses while a clip render is running."],
+    ),
+    ModelEntry(
         key="wan22", repo="Wan-AI/Wan2.2-TI2V-5B", role="alternative video model (backlog)",
         licence="Apache 2.0", licence_url="https://huggingface.co/Wan-AI/Wan2.2-TI2V-5B", approx_gb=32.0,
         backlog=True, notes=["Video decode exceeded 36 GB in tests; not supported in v1."],

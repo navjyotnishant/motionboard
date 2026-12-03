@@ -15,7 +15,7 @@ time; it skips what is already done.
 | Node | 20 or later | `brew install node` |
 | git | any | `xcode-select --install` |
 | Claude Code | current | https://docs.claude.com/en/docs/claude-code |
-| Free disk | about 45 GB | model weights (29 + 7.5 + 1.6 GB) plus projects. Add about 44 GB for LTX-2.5 and about 10 GB for ACE-Step 1.5 (local music, installed separately by the composer skill) |
+| Free disk | about 45 GB | model weights (29 + 7.5 + 1.6 GB) plus projects. Add about 44 GB for LTX-2.5 and about 17 GB for ACE-Step 1.5 (optional local music, offered by `./install.sh`; see [music.md](music.md)) |
 
 The installer checks all of these and prints the exact command for anything missing. It does not install system
 tools for you.

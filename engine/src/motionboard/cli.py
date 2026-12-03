@@ -136,6 +136,7 @@ from motionboard import (  # noqa: E402,F401
     cmd_clips,
     cmd_direction,
     cmd_finish,
+    cmd_music,
     cmd_setup,
     cmd_storage,
     cmd_storyboard,

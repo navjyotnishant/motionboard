@@ -1,0 +1,9 @@
+kind: look
+slug: commercial
+name: Commercial
+summary: Realistic daylight commercial, clean natural light, true colour, product-first framing, shallow focus.
+realistic: true
+world: "a real everyday place in the morning, clean and lived in, soft daylight through windows"
+style_line: "photorealistic commercial film still, shot on a cinema camera with a 50mm lens, soft natural daylight, true-to-life colour, clean premium grade, shallow depth of field, crisp product detail, subtle film grain"
+no_figure_line: "only places, objects and products, no people"
+negative: "readable text, letters, logos, watermark, cartoon, illustration, CGI look, plastic skin, waxy faces, extra fingers, deformed hands, oversaturated colour"
