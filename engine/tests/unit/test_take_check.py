@@ -99,3 +99,11 @@ def test_bulk_approval_holds_a_flagged_take(flagged):
     pid, _ = flagged
     out = mb("review", "-p", pid, "--shot", 1, "--kind", "clip", "--decision", "approve", "--all")
     assert out["ok"] and out["data"]["held"] == [1] and out["data"]["approved"] == []
+
+
+def test_schema_6_gives_every_shot_no_sounds_and_a_take_check_table(flagged):
+    pid, _ = flagged
+    conn = connect()
+    assert {r["sound"] for r in conn.execute("SELECT sound FROM shot WHERE project_id = ?", (pid,))} == {"[]"}
+    cols = [r[1] for r in conn.execute("PRAGMA table_info(take_check)")]
+    assert cols == ["asset_id", "shot_id", "checked_at", "facts", "flags", "accepted"]

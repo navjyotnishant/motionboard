@@ -129,8 +129,8 @@ def draft(
                     "plate_base": pr.plate, "motion_base": pr.motion,
                     "plate_authored": bool(idea_pp) and idea_pp != pr.plate,
                     "motion_authored": bool(idea_mp) and idea_mp != pr.motion, "creative": creative,
-                    "sound": sound,
                     "state": "draft", "dirty": False, "updated_at": ts,
+                    **({"sound": sound} if sound else {}),  # the column defaults to no sounds (schema 6)
                 },
                 actor,
             )

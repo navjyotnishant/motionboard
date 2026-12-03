@@ -85,8 +85,8 @@ def test_populated_schema_4_database_migrates_without_loss(schema4, monkeypatch)
     assert len(before["critique"]) == 24
 
     # 1. version 5, and exactly this migration applied
-    assert migrate(conn) == ["0005_creative_brief.sql"]
-    assert current_version(conn) == latest_version() == 5
+    assert migrate(conn, target=5) == ["0005_creative_brief.sql"]  # 0006 is checked on its own below
+    assert current_version(conn) == 5 and latest_version() == 6
 
     # 2. every critique row and value equal, ids included
     assert rows(conn, "critique") == before["critique"]
@@ -171,6 +171,6 @@ def test_a_failure_mid_migration_leaves_schema_4_and_every_row(schema4, monkeypa
     assert {t: rows(conn, t) for t in before} == before
     assert "brief" not in conn.execute("SELECT sql FROM sqlite_master WHERE name = 'critique'").fetchone()[0]
     monkeypatch.undo()
-    assert migrate(conn) == ["0005_creative_brief.sql"] and current_version(conn) == 5
+    assert migrate(conn) == ["0005_creative_brief.sql", "0006_ads_quality.sql"] and current_version(conn) == 6
     assert rows(conn, "critique") == before["critique"]
     conn.close()
