@@ -40,7 +40,8 @@ def test_old_database_keeps_references_and_work(mb_home, fixtures_dir, tmp_path,
 
     conn = connect()
     applied = migrate(conn)
-    assert applied == ["0003_creative_direction.sql", "0004_prompt_overrides.sql", "0005_creative_brief.sql"]
+    assert applied == ["0003_creative_direction.sql", "0004_prompt_overrides.sql", "0005_creative_brief.sql",
+                       "0006_ads_quality.sql"]
     assert current_version(conn) == latest_version()
     refs = [dict(r) for r in conn.execute("SELECT * FROM character_reference")]
     assert len(refs) == 1

@@ -196,3 +196,23 @@ def save_from_project(conn: sqlite3.Connection, project: dict, name: str, actor)
         repo.insert(conn, "template", {"name": name, "source": "user", "body": yaml.safe_dump(body, sort_keys=False)},
                     actor)
     return mode
+
+
+def add_look(conn: sqlite3.Connection, path: Path, actor) -> Look:
+    """Save a look from a YAML file as a user look (MOT-185), so a new visual style needs no change to the repo."""
+    from motionboard.db import repo
+
+    try:
+        body = yaml.safe_load(Path(path).read_text())
+    except (OSError, yaml.YAMLError) as e:
+        raise MbError("INVALID_INPUT", f"cannot read look file: {e}") from e
+    if not isinstance(body, dict) or body.get("kind", "look") != "look":
+        raise MbError("INVALID_INPUT", "a look file has kind: look, slug, name, world, style_line and no_figure_line")
+    body["kind"] = "look"
+    look = _look_from(body, "user")
+    if any(lk.slug == look.slug or lk.name.lower() == look.name.lower() for lk in list_looks(conn)):
+        raise MbError("INVALID_INPUT", f"a look named '{look.name}' ({look.slug}) already exists")
+    with repo.tx(conn):
+        repo.insert(conn, "template", {"name": look.name, "source": "user",
+                                       "body": yaml.safe_dump(body, sort_keys=False)}, actor)
+    return look

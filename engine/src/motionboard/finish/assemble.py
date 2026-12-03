@@ -28,7 +28,7 @@ def cut_frames(shots: list[dict], fps: int) -> list[int]:
 
 def build(shots: list[dict], clips: list[Path], audio: Path, out: Path, aspect: str, fps: int = 24,
           overlay: Path | None = None, matte: Path | None = None, tail: float = 1.5, grain: int = 3,
-          crf: int = 19) -> Plan:
+          crf: int = 19, sounds: list[tuple[Path, float, float]] | None = None) -> Plan:
     if len(shots) != len(clips):
         raise ValueError("one clip per shot is required")
     w, h = DELIVERY[aspect]
@@ -56,8 +56,20 @@ def build(shots: list[dict], clips: list[Path], audio: Path, out: Path, aspect: 
     if overlay:
         inputs += ["-i", str(overlay)]
         chain += f";[{nxt}:v]fps={fps},scale={w}:{h},format=gbrp[ov];[{last}][ov]blend=all_mode=screen:shortest=1[lit]"
-        last = "lit"
-    chain += f";[{last}]format=yuv420p,noise=alls={grain}:allf=t[v];[{a_idx}:a]apad=pad_dur={tail}[a]"
+        last, nxt = "lit", nxt + 1
+    chain += f";[{last}]format=yuv420p,noise=alls={grain}:allf=t[v]"
+    if sounds:  # sound effects (MOT-184): each delayed to its cue and mixed under the music at its gain
+        chain += f";[{a_idx}:a]apad=pad_dur={tail}[music]"
+        labels = ["[music]"]
+        for j, (wav, at, gain) in enumerate(sounds):
+            inputs += ["-i", str(wav)]
+            ms = int(round(at * 1000))
+            chain += f";[{nxt}:a]aresample=48000,adelay={ms}:all=1,volume={gain}dB[fx{j}]"
+            labels.append(f"[fx{j}]")
+            nxt += 1
+        chain += f";{''.join(labels)}amix=inputs={len(labels)}:duration=first:normalize=0,alimiter=limit=0.95[a]"
+    else:
+        chain += f";[{a_idx}:a]apad=pad_dur={tail}[a]"
     graph += chain
     duration = frames[-1] / fps + tail
     cmd = ["ffmpeg", "-y", "-v", "error", *inputs, "-filter_complex", graph, "-map", "[v]", "-map", "[a]",

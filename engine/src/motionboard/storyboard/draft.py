@@ -71,7 +71,15 @@ def draft(
     if existing and not replace:
         raise MbError("INVALID_INPUT", f"project already has {existing} shots", hint="add --replace to redraft")
     duration = round(project["segment_end"] - project["segment_start"], 3)
-    slots = timing.build(duration, analysis["beats"], analysis["lines"], mode.rhythm)
+    ideas = ideas or []
+    if ideas and all(i.get("seconds") for i in ideas):  # the board sets the cuts (MOT-183), snapped to beats
+        try:
+            slots = timing.from_durations(duration, analysis["beats"], [float(i["seconds"]) for i in ideas],
+                                          analysis["lines"])
+        except ValueError as e:
+            raise MbError("INVALID_INPUT", f"shot lengths do not fit the segment: {e}") from e
+    else:
+        slots = timing.build(duration, analysis["beats"], analysis["lines"], mode.rhythm)
     for name in mode.characters:  # the mode's cast exists as characters the creator can describe
         if not repo.find(conn, "character", project_id=pid, name=name):
             repo.insert(conn, "character", {"project_id": pid, "name": name, "style_line": ""}, actor)
@@ -96,8 +104,9 @@ def draft(
                 idea_mp = (idea.get("motion_prompt") or "").strip()
                 idea_pp = (idea.get("plate_prompt") or "").strip()
                 creative = clean_creative(idea.get("creative") or {})
+                sound = parse_sound(idea.get("sound"))
             else:
-                idea_mp, idea_pp, creative = "", "", {}
+                idea_mp, idea_pp, creative, sound = "", "", {}, []
                 visual = _fmt(pat.visual, look, sl.lyric)
                 action, camera, has_figure = pat.action, pat.camera, pat.has_figure
                 lip = pat.lip_sync and has_figure and bool(sl.lyric) and (
@@ -121,6 +130,7 @@ def draft(
                     "plate_authored": bool(idea_pp) and idea_pp != pr.plate,
                     "motion_authored": bool(idea_mp) and idea_mp != pr.motion, "creative": creative,
                     "state": "draft", "dirty": False, "updated_at": ts,
+                    **({"sound": sound} if sound else {}),  # the column defaults to no sounds (schema 6)
                 },
                 actor,
             )
@@ -185,6 +195,44 @@ def clean_creative(value) -> dict:
         names = parse_names(value.get(k))
         if names:
             out[k] = names
+    return out
+
+
+SOUND_KINDS = ("splash", "pour", "clink", "whoosh", "pop", "thud", "chime", "sizzle", "rumble", "wind")
+
+
+def parse_sound(value) -> list[dict]:
+    """Sound effects in a shot (MOT-184): a JSON list of {kind, at, gain_db}, or text like 'splash@1.2, clink@2'.
+    `at` is seconds into the shot; gain_db defaults to -6 (under the music)."""
+    if value in (None, "", []):
+        return []
+    if isinstance(value, str):
+        v = value.strip()
+        if v.startswith("["):
+            try:
+                value = json.loads(v)
+            except json.JSONDecodeError as e:
+                raise MbError("INVALID_INPUT", f"sound is not valid JSON: {e}") from e
+        else:
+            items = []
+            for part in re.split(r"[,\n]", v):
+                if part.strip():
+                    kind, _, at = part.strip().partition("@")
+                    items.append({"kind": kind.strip(), "at": at.strip() or 0})
+            value = items
+    if not isinstance(value, list):
+        raise MbError("INVALID_INPUT", "sound must be a list of {kind, at, gain_db}")
+    out = []
+    for s in value:
+        if not isinstance(s, dict) or s.get("kind") not in SOUND_KINDS:
+            raise MbError("INVALID_INPUT", f"unknown sound {s!r}", hint=f"kinds: {', '.join(SOUND_KINDS)}")
+        try:
+            at, gain = float(s.get("at", 0)), float(s.get("gain_db", -6))
+        except (TypeError, ValueError) as e:
+            raise MbError("INVALID_INPUT", f"sound {s['kind']}: at and gain_db are numbers") from e
+        if at < 0:
+            raise MbError("INVALID_INPUT", f"sound {s['kind']}: at is seconds into the shot, 0 or more")
+        out.append({"kind": s["kind"], "at": round(at, 3), "gain_db": round(gain, 1)})
     return out
 
 

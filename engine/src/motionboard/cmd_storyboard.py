@@ -5,7 +5,7 @@ from pathlib import Path
 
 import typer
 
-from motionboard import projects
+from motionboard import checks, projects
 from motionboard.audio import align as align_mod
 from motionboard.audio import analyze as analyze_mod
 from motionboard.audio import segment as segment_mod
@@ -334,6 +334,9 @@ def draft(
             r.verified.append(f"{len(authored)} prompt(s) from the shots file kept as authored overrides: "
                               + ", ".join(authored))
         r.not_verified += board.grammar_warnings(conn, p, lk)
+        r.not_verified += checks.action_lint(shots, lk.realistic or p["look"] == "realistic")
+        if ideas and all(i.get("seconds") for i in ideas):
+            r.verified.append("shot lengths from the shots file, cuts snapped to the nearest beat")
         if ideas and len(ideas) != len(shots):
             r.not_verified.append(f"{len(ideas)} shot ideas for {len(shots)} timed shots; extra shots use the "
                                   "mode pattern")
@@ -378,6 +381,7 @@ def shot_set(
         found = conflicts.for_shot(conn, p, s, lk)
         r.data["conflicts"] = found
         r.not_verified += [c["message"] for c in found]
+        r.not_verified += checks.action_lint([s], bool(lk and lk.realistic) or p["look"] == "realistic")
 
     run("mb shot set", as_json, go)
 
@@ -634,3 +638,24 @@ def template_save(project: str = ProjectOpt, name: str = typer.Option(..., "--na
         r.next = f"mb draft --project <id> --mode {m.slug} --look <look>"
 
     run("mb template save", as_json, go)
+
+
+look_app = typer.Typer(no_args_is_help=True, help="Looks: add your own visual style")
+app.add_typer(look_app, name="look")
+
+
+@look_app.command("add")
+def look_add(file: Path = typer.Option(..., "--file", help="Look YAML: slug, name, world, style_line, "
+                                       "no_figure_line, negative, realistic"),
+             as_json: bool = JsonOpt) -> None:
+    """Add a user look from a YAML file (stored in the database; no change to the repo)."""
+
+    def go(conn, r):
+        lk = templates.add_look(conn, file, ACTOR())
+        r.data = {"look": lk.slug, "name": lk.name, "realistic": lk.realistic}
+        r.verified.append(f"look '{lk.slug}' saved; mb modes lists it")
+        if lk.realistic:
+            r.not_verified.append("a realistic look labels videos with people as altered or synthetic content")
+        r.next = f"mb draft --project <id> --mode <mode> --look {lk.slug}"
+
+    run("mb look add", as_json, go)

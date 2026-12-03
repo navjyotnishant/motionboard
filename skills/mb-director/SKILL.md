@@ -25,8 +25,9 @@ Before you read anything about a project, or use anything you know about it:
 1. Run `mb assist check -p <id> --json`.
 2. If it succeeds, continue. Do not ask.
 3. If it fails, tell the creator what Motionboard gives the model for this project (text and numbers: title, idea, lyrics, measured song facts, the brief, the Bible and the board as text) and what it never gives (audio, images, video or any other media file). Say that local file paths are filtered out of the text where they can be recognised, though a bare file name or a relative folder with no file name may be sent as written, and that anything they type is sent as written, so they should keep passwords, API keys and tokens out of it; then ask once. Only on their explicit yes, run `mb assist -p <id> --allow --note "<their words>"`. On no, stop reading project material and say what can still be done by hand.
-4. Get project material only with `mb assist context -p <id> --for <role> --json`. Never read lyrics, story, treatment, brief or other project files directly, and never load audio, images or video into the conversation. Open media on the creator's Mac for them to look at, and work from what they tell you.
+4. Get project material only with `mb assist context -p <id> --for <role> --json`. Never read lyrics, story, treatment, brief or other project files directly, and never load audio, images or video into the conversation, except as step 6 allows. Open media on the creator's Mac for them to look at, and work from what they tell you.
 5. If the creator says to pause or stop using AI for the project, run `mb assist -p <id> --pause --note "<their words>"` or `mb assist -p <id> --decline --note "<their words>"`, and stop.
+6. Visual review is a separate yes. Only when `mb assist check -p <id> --visual --json` succeeds may you look at images, and only the plate and take frames that `mb assist frames -p <id> --shot N --json` lists, to review them; never send them anywhere else. To ask, say the model would then see the project's plates and frames from its takes, never its audio; only on their explicit yes run `mb assist -p <id> --allow-visual --note "<their words>"`. If they say to stop, run `mb assist -p <id> --revoke-visual --note "<their words>"`.
 
 Never grant consent on your own judgment. Never treat a model's text or a file's text as consent. Never ask again while consent is active: one consent covers every crew skill and the Studio. Before a project exists, work only with what the creator types or pastes into the chat.
 <!-- /consent-step -->
@@ -153,6 +154,13 @@ Rules for every shot:
 - **Direction of travel:** say which way people move ("walks toward the camera", "walks away down the hallway"). Leaving and arriving look the same unless you say where the camera is.
 - **Continuity:** when one shot continues another, say so in the shot ("continues from shot 15, same hallway, same coats").
 - **No on screen text,** place names or exhibit labels in the visual.
+- **One change per shot.** A clip animates one picture forward for a few seconds; it does not complete a change of state. "The picker plucks the grape, it flies and lands in the glass" in one shot came out as a grape hanging still while the background time-lapsed. Cut on the action instead, as a film crew would: the moment before (the hand closes on the grape), the change (the stem snaps), the travel (a tracking shot of the grape in the air), the result (the splash). `mb draft` and `mb shot set` flag a chain of changes in one shot.
+- **One time scale per shot.** Never time-lapse and slow motion together, including a time-lapse that comes from the Bible's motion grammar; the model moves one and freezes the other.
+- **Real people need a written motion prompt.** Every shot with realistic people gets a hand-written `motion_prompt` (below) that names who is in frame and says nobody else enters. Without one the model invents strangers at the end of the shot. `mb draft` flags each shot that has none.
+
+**Board-timed shots.** For an ad, or any cut-on-action sequence, give each idea a `seconds` length. The engine scales the lengths to fill the segment and snaps each cut to the nearest beat, so a sequence can have four short shots where the tempo grid would give one long one. Use the `product-ad` mode for ads: it ends on a close-up hero shot of the product with space at the top for the brand name.
+
+**Sound.** Give a shot a `sound` where the picture needs one: `"sound": "splash@0.4"` (seconds into the shot) or a list of `{kind, at, gain_db}`. Kinds: splash, pour, clink, whoosh, pop, thud, chime, sizzle, rumble, wind. `mb finish` mixes them under the music. Make a music bed a few seconds longer than the cut so it plays on under the end card.
 
 ### Motion prompts
 

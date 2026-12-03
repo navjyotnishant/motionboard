@@ -20,7 +20,7 @@ from motionboard.db import repo
 from motionboard.db.events import Actor
 from motionboard.report import MbError
 
-ACTIONS = ("allow", "decline", "pause", "resume")
+ACTIONS = ("allow", "decline", "pause", "resume", "allow-visual", "revoke-visual")
 ROLES = ("writer", "composer", "emotion-editor", "director", "production-designer", "cinematographer", "editor",
          "creative-development")
 # Roles that work on the picture also get the approved Bible and the storyboard, as text.
@@ -94,8 +94,10 @@ def state(conn: sqlite3.Connection, project_id: str) -> dict:
     row = repo.get(conn, "project_assist", project_id, key="project_id") or {}
     out = {"assist": row.get("assist", "not_asked"), "paused": bool(row.get("paused", 0)),
            "allowed_at": row.get("allowed_at"), "via": row.get("allowed_via"), "note": row.get("note", ""),
-           "updated_at": row.get("updated_at")}
+           "updated_at": row.get("updated_at"), "visual": bool(row.get("visual", 0)),
+           "visual_at": row.get("visual_at"), "visual_note": row.get("visual_note", "")}
     out["active"] = out["assist"] == "allowed" and not out["paused"]
+    out["visual_active"] = out["active"] and out["visual"]
     return out
 
 
@@ -110,15 +112,19 @@ def change(conn: sqlite3.Connection, project: dict, action: str, actor: Actor, n
                       hint='--note "<what the creator said>"; never run this without their explicit instruction')
     pid = project["id"]
     now = state(conn, pid)
-    if action in ("pause", "resume") and now["assist"] != "allowed":
+    if action in ("pause", "resume", "allow-visual") and now["assist"] != "allowed":
         raise MbError("INVALID_INPUT", f"nothing to {action}: AI assistance is not allowed for this project",
                       hint="mb assist --allow after the creator says yes")
     ts = repo.now()
     fields = {"allowed_via": via, "note": note, "updated_at": ts}
-    if action == "allow":
+    if action == "allow-visual":  # a separate yes: the crew may look at plates and frames from takes to review them
+        fields = {"visual": True, "visual_at": ts, "visual_note": note, "updated_at": ts}
+    elif action == "revoke-visual":
+        fields = {"visual": False, "visual_note": note, "updated_at": ts}
+    elif action == "allow":
         fields.update(assist="allowed", paused=False, allowed_at=ts)
     elif action == "decline":
-        fields.update(assist="declined", paused=False)
+        fields.update(assist="declined", paused=False, visual=False)
     else:
         fields["paused"] = action == "pause"
     with repo.tx(conn):
@@ -289,3 +295,17 @@ def context(conn: sqlite3.Connection, project: dict, role: str) -> dict:
             | {"has_figure": bool(s["has_figure"]), "lip_sync": bool(s["lip_sync"])}
             for s in conn.execute("SELECT * FROM shot WHERE project_id = ? ORDER BY ord", (pid,))]
     return {"role": role, "material": scrub_obj(material, project), **sends("context")}
+
+
+VISUAL_SENDS = ("the project's plates and frames taken from its clips, so the crew can review them; nothing is sent "
+                "anywhere else, and audio is never included")
+
+
+def require_visual(conn: sqlite3.Connection, project: dict) -> dict:
+    """Refuse unless the creator allowed visual review for this project (on top of active assistance)."""
+    st = require(conn, project, "context")
+    if st["visual"]:
+        return st
+    raise MbError("CONSENT_REQUIRED", "visual review is not allowed for this project: images and video stay with "
+                  "the creator", hint="tell the creator the model would then see " + VISUAL_SENDS + ", and on "
+                  "their explicit yes run mb assist -p " + project["id"] + ' --allow-visual --note "<their words>"')
