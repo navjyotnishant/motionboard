@@ -23,6 +23,7 @@ from motionboard.quality import vision
 
 POINTS = (0.05, 0.35, 0.65, 0.85, 0.97)
 DRIFT = 0.72
+DRIFT_STYLIZED = 0.85  # clay, paper and felt worlds move further from their plate in a good take
 NOT_SEEN = "the take check cannot see whether an action happened or a new small object appeared; watch the take"
 
 
@@ -45,8 +46,9 @@ def _frames(clip: Path, workdir: Path) -> list[tuple[float, Path]]:
     return out
 
 
-def flags_for(plate: dict, frames: list[tuple[float, dict]]) -> list[str]:
-    """The rules, separate from Vision so they can be tested with plain numbers."""
+def flags_for(plate: dict, frames: list[tuple[float, dict]], stylized: bool = False) -> list[str]:
+    """The rules, separate from Vision so they can be tested with plain numbers. In a stylized look (clay, paper,
+    felt) Apple Vision names made-up creatures as dogs and cats at random, so animals are not judged there."""
     flags: list[str] = []
     ph, pf, pa = plate.get("humans", 0), plate.get("faces", 0), len(plate.get("animals", []))
     more = [(t, f) for t, f in frames if f.get("humans", 0) > ph]
@@ -57,15 +59,15 @@ def flags_for(plate: dict, frames: list[tuple[float, dict]]) -> list[str]:
     if faces:
         t, f = faces[0]
         flags.append(f"{f['faces']} faces at {t:.1f} s; the plate has {pf}: a face appears or changes")
-    if pa:
+    if pa and not stylized:
         gone = [(t, f) for t, f in frames if len(f.get("animals", [])) < pa]
         if gone:
             flags.append(f"the animal in the plate is not found at {gone[0][0]:.1f} s: it leaves the frame or "
                          "loses its shape")
     new_kinds = {a for _, f in frames for a in f.get("animals", [])} - set(plate.get("animals", []))
-    if new_kinds:
+    if new_kinds and not stylized:
         flags.append(f"an animal that is not in the plate appears ({', '.join(sorted(new_kinds))})")
-    far = [(t, f) for t, f in frames if f.get("distance", 0) >= DRIFT]
+    far = [(t, f) for t, f in frames if f.get("distance", 0) >= (DRIFT_STYLIZED if stylized else DRIFT)]
     if far:
         t, f = far[0]
         flags.append(f"the picture drifts far from the plate by {t:.1f} s (distance {f['distance']:.2f}): "
@@ -73,7 +75,7 @@ def flags_for(plate: dict, frames: list[tuple[float, dict]]) -> list[str]:
     return flags
 
 
-def check(plate: Path, clip: Path) -> dict:
+def check(plate: Path, clip: Path, stylized: bool = False) -> dict:
     """Facts and flags for one take. Raises RuntimeError when Vision is not available."""
     with tempfile.TemporaryDirectory(prefix="mb-take-") as d:
         frames = _frames(clip, Path(d))
@@ -84,7 +86,7 @@ def check(plate: Path, clip: Path) -> dict:
     timed = [(t, f) for (t, _), f in zip(frames, rest, strict=True) if not f.get("error")]
     slim = lambda f: {k: f[k] for k in ("humans", "faces", "animals", "distance") if k in f}  # noqa: E731
     return {"plate": slim(plate_facts), "frames": [{"t": t, **slim(f)} for t, f in timed],
-            "flags": flags_for(plate_facts, timed)}
+            "flags": flags_for(plate_facts, timed, stylized)}
 
 
 def record(conn: sqlite3.Connection, asset_id: str, shot_id: str, result: dict) -> None:
@@ -95,13 +97,41 @@ def record(conn: sqlite3.Connection, asset_id: str, shot_id: str, result: dict) 
                  (asset_id, shot_id, repo.now(), json.dumps(facts), json.dumps(result["flags"])))
 
 
+def plate_of(conn: sqlite3.Connection, clip_asset: dict) -> Path | None:
+    """The plate a take was rendered from (its render job's settings), else the shot's plate in use."""
+    for row in conn.execute("SELECT settings FROM render_job WHERE shot_id = ? AND state = 'done' "
+                            "ORDER BY ended_at DESC", (clip_asset["shot_id"],)):
+        try:
+            s = json.loads(row["settings"])
+        except (TypeError, json.JSONDecodeError):
+            continue
+        if s.get("out") == clip_asset["path"] and s.get("plate") and Path(s["plate"]).exists():
+            return Path(s["plate"])
+    row = conn.execute("SELECT path FROM asset_version WHERE shot_id = ? AND kind = 'plate' AND active = 1",
+                       (clip_asset["shot_id"],)).fetchone()
+    return Path(row["path"]) if row and row["path"] and Path(row["path"]).exists() else None
+
+
+def _stylized(conn: sqlite3.Connection, shot_id: str) -> bool:
+    from motionboard.storyboard import templates
+
+    p = conn.execute("SELECT p.look, p.visual_look FROM project p JOIN shot s ON s.project_id = p.id "
+                     "WHERE s.id = ?", (shot_id,)).fetchone()
+    if not p:
+        return False
+    try:
+        look = templates.get_look(p["visual_look"], conn) if p["visual_look"] else None
+    except Exception:  # noqa: BLE001 - an unknown look is treated by the project's realistic flag
+        look = None
+    return not (look.realistic if look else p["look"] == "realistic")
+
+
 def check_asset(conn: sqlite3.Connection, clip_asset: dict) -> dict:
-    """Run and store the check for one clip version against the shot's plate in use."""
-    plate = conn.execute("SELECT path FROM asset_version WHERE shot_id = ? AND kind = 'plate' AND active = 1",
-                         (clip_asset["shot_id"],)).fetchone()
-    if not plate or not plate["path"] or not Path(plate["path"]).exists():
+    """Run and store the check for one clip version against the plate it was rendered from."""
+    plate = plate_of(conn, clip_asset)
+    if plate is None:
         raise RuntimeError("the shot has no plate file to compare with")
-    result = check(Path(plate["path"]), Path(clip_asset["path"]))
+    result = check(plate, Path(clip_asset["path"]), _stylized(conn, clip_asset["shot_id"]))
     record(conn, clip_asset["id"], clip_asset["shot_id"], result)
     return result
 

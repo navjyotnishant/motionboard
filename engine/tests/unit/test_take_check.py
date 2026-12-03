@@ -107,3 +107,11 @@ def test_schema_6_gives_every_shot_no_sounds_and_a_take_check_table(flagged):
     assert {r["sound"] for r in conn.execute("SELECT sound FROM shot WHERE project_id = ?", (pid,))} == {"[]"}
     cols = [r[1] for r in conn.execute("PRAGMA table_info(take_check)")]
     assert cols == ["asset_id", "shot_id", "checked_at", "facts", "flags", "accepted"]
+
+
+def test_a_stylized_world_is_not_judged_on_animals_and_drifts_further():
+    plate = {"humans": 0, "faces": 0, "animals": ["Dog"]}  # clay cattle, read as a dog
+    seen = frames((1.4, {"humans": 0, "faces": 0, "animals": ["Cat"], "distance": 0.81}))
+    assert takes.flags_for(plate, seen, stylized=True) == []
+    assert takes.flags_for(plate, [(1.4, {**seen[0][1], "distance": 0.9})], stylized=True)[0].startswith(
+        "the picture drifts")
