@@ -61,7 +61,14 @@ For each shot, check in this order:
 4. **Performance:** for singing shots, the mouth moves through the whole line, words read right, no word mouthed twice.
 5. **Usable length:** enough clean frames to fill the shot; the engine trims to the shot's exact frames.
 
-The automatic checks flag scene jumps (they can also flag a fast light change, such as a match flaring, which is fine) and wrong sizes. They do not see a changed face, lips that do not move or the wrong action. That is your job.
+The automatic checks flag scene jumps (they can also flag a fast light change, such as a match flaring, which is fine) and wrong sizes. The take check (`mb qa`, also run by the worker on every new take) compares each take with its plate using Apple Vision: people or faces the plate does not have, an animal that leaves or loses its shape, and the picture drifting far from the plate by the end. A flagged take is not approved in bulk; approving it needs `--accept-flags` and a note that says why it is right. The checks do not see whether the action happened (a grape that is never plucked), a new small object (a leaf rising out of a glass), lips that do not move or a subtly changed face. That is your job: watch every take frame by frame before anyone else sees it.
+
+```bash
+mb qa --project <id> --json                       # take check on the takes in use (--all-takes for every take)
+mb cut --project <id> --json                      # preview cut: takes in board order with the music and sounds
+```
+
+Never assemble a preview by hand: `mb cut` is the preview, and a gap you hit there is a Motionboard fix.
 
 Pick and use takes:
 
@@ -77,7 +84,7 @@ In the Studio (`mb-studio`), the creator opens a shot, taps a take under Version
 
 ## 2. The rough cut
 
-Before finishing, the creator watches the whole video as the audience will. Build a quick rough cut with the takes in use, at 720p with the song, the shot number and take burnt into a corner, so the creator can give notes by number.
+Before finishing, the creator watches the whole video as the audience will. `mb cut --project <id> --json` builds the rough cut from the takes in use with the music and the shot sounds; watch it yourself first, then give it to the creator so they can give notes by shot number.
 
 Ask the creator about each of these, by shot number:
 

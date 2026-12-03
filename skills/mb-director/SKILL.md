@@ -153,6 +153,13 @@ Rules for every shot:
 - **Direction of travel:** say which way people move ("walks toward the camera", "walks away down the hallway"). Leaving and arriving look the same unless you say where the camera is.
 - **Continuity:** when one shot continues another, say so in the shot ("continues from shot 15, same hallway, same coats").
 - **No on screen text,** place names or exhibit labels in the visual.
+- **One change per shot.** A clip animates one picture forward for a few seconds; it does not complete a change of state. "The picker plucks the grape, it flies and lands in the glass" in one shot came out as a grape hanging still while the background time-lapsed. Cut on the action instead, as a film crew would: the moment before (the hand closes on the grape), the change (the stem snaps), the travel (a tracking shot of the grape in the air), the result (the splash). `mb draft` and `mb shot set` flag a chain of changes in one shot.
+- **One time scale per shot.** Never time-lapse and slow motion together, including a time-lapse that comes from the Bible's motion grammar; the model moves one and freezes the other.
+- **Real people need a written motion prompt.** Every shot with realistic people gets a hand-written `motion_prompt` (below) that names who is in frame and says nobody else enters. Without one the model invents strangers at the end of the shot. `mb draft` flags each shot that has none.
+
+**Board-timed shots.** For an ad, or any cut-on-action sequence, give each idea a `seconds` length. The engine scales the lengths to fill the segment and snaps each cut to the nearest beat, so a sequence can have four short shots where the tempo grid would give one long one. Use the `product-ad` mode for ads: it ends on a close-up hero shot of the product with space at the top for the brand name.
+
+**Sound.** Give a shot a `sound` where the picture needs one: `"sound": "splash@0.4"` (seconds into the shot) or a list of `{kind, at, gain_db}`. Kinds: splash, pour, clink, whoosh, pop, thud, chime, sizzle, rumble, wind. `mb finish` mixes them under the music. Make a music bed a few seconds longer than the cut so it plays on under the end card.
 
 ### Motion prompts
 

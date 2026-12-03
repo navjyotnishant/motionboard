@@ -277,6 +277,7 @@ Full rules: [.specify/memory/constitution.md](.specify/memory/constitution.md).
 | [Art direction](docs/art-direction.md) | The Art Direction Bible, versions and approval, references, motion grammar, prompt composition, reviews |
 | [Plate adapters](docs/adapters.md) | Connect any image source: your files, a local model, an HTTP API, an MCP tool |
 | [Memory guard](docs/guard.md) | Presets, limits and what happens when a render is stopped |
+| [Ads and product films](docs/ads.md) | Product-ad mode, cut on the action, sound effects, take check |
 | [Music](docs/music.md) | The optional local music model: install, `mb music`, prompts and memory |
 | [Licences](docs/licenses.md) | Code, animation packs, fonts and model licences |
 
