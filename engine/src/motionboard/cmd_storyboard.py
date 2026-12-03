@@ -5,7 +5,7 @@ from pathlib import Path
 
 import typer
 
-from motionboard import projects
+from motionboard import checks, projects
 from motionboard.audio import align as align_mod
 from motionboard.audio import analyze as analyze_mod
 from motionboard.audio import segment as segment_mod
@@ -334,6 +334,9 @@ def draft(
             r.verified.append(f"{len(authored)} prompt(s) from the shots file kept as authored overrides: "
                               + ", ".join(authored))
         r.not_verified += board.grammar_warnings(conn, p, lk)
+        r.not_verified += checks.action_lint(shots, lk.realistic or p["look"] == "realistic")
+        if ideas and all(i.get("seconds") for i in ideas):
+            r.verified.append("shot lengths from the shots file, cuts snapped to the nearest beat")
         if ideas and len(ideas) != len(shots):
             r.not_verified.append(f"{len(ideas)} shot ideas for {len(shots)} timed shots; extra shots use the "
                                   "mode pattern")
@@ -378,6 +381,7 @@ def shot_set(
         found = conflicts.for_shot(conn, p, s, lk)
         r.data["conflicts"] = found
         r.not_verified += [c["message"] for c in found]
+        r.not_verified += checks.action_lint([s], bool(lk and lk.realistic) or p["look"] == "realistic")
 
     run("mb shot set", as_json, go)
 

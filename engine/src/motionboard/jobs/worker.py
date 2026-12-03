@@ -70,6 +70,18 @@ def _fail(conn, job, shot, reason: str, suggestion: str | None = None, state: st
                                                "updated_at": repo.now()}, ACTOR)
 
 
+def _take_check(conn: sqlite3.Connection, take: dict) -> list[str]:
+    """Compare a new take with its plate (MOT-182). Never fails the render: a check that cannot run says so."""
+    from motionboard.quality import takes, vision
+
+    if not vision.available():
+        return []
+    try:
+        return [f"take check: {f}" for f in takes.check_asset(conn, take)["flags"]]
+    except Exception as e:  # noqa: BLE001 - the render itself succeeded; report and carry on
+        return [f"take check did not run: {e}"]
+
+
 def run_job(conn: sqlite3.Connection, job: dict, sampler=monitor.sample, start_timeout: float = 600.0) -> dict:
     s = json.loads(job["settings"]) if isinstance(job["settings"], str) else job["settings"]
     shot = repo.get(conn, "shot", job["shot_id"]) if job["shot_id"] else None
@@ -156,7 +168,8 @@ def run_job(conn: sqlite3.Connection, job: dict, sampler=monitor.sample, start_t
         # A first clip is put in use. A further take is only added: the creator compares takes and picks one,
         # so a re-render never silently replaces the take they chose.
         first = assets.active(conn, shot["id"], "clip") is None
-        assets.add(conn, shot["id"], "clip", out, backend.name, ACTOR, make_active=first)
+        take = assets.add(conn, shot["id"], "clip", out, backend.name, ACTOR, make_active=first)
+        problems += _take_check(conn, take)
         repo.update(conn, "shot", shot["id"], {"state": "clip_ready", "dirty": False, "updated_at": repo.now()},
                     ACTOR)
     repo.update(conn, "render_job", job["id"], {

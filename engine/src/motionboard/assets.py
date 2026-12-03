@@ -85,7 +85,8 @@ def store_plate(conn: sqlite3.Connection, project: dict, shot: dict, src: Path, 
     return a
 
 
-def review(conn: sqlite3.Connection, shot: dict, kind: str, decision: str, note: str, actor: Actor) -> dict:
+def review(conn: sqlite3.Connection, shot: dict, kind: str, decision: str, note: str, actor: Actor,
+           accept_flags: bool = False) -> dict:
     if kind not in ("plate", "clip"):
         raise MbError("INVALID_INPUT", "kind must be plate or clip")
     if decision not in ("approve", "reject", "comment"):
@@ -95,6 +96,18 @@ def review(conn: sqlite3.Connection, shot: dict, kind: str, decision: str, note:
         raise MbError("INVALID_INPUT", f"shot {shot['ord']} has no {kind} to review")
     if decision == "reject" and not note.strip():
         raise MbError("INVALID_INPUT", "say why when rejecting, so the redo can fix it")
+    if decision == "approve" and kind == "clip":
+        from motionboard.quality import takes
+
+        tc = takes.get(conn, a["id"])
+        if tc and tc["flags"] and not tc["accepted"]:
+            if not accept_flags:
+                raise MbError("INVALID_INPUT", f"shot {shot['ord']} take has open take-check flags",
+                              hint="; ".join(tc["flags"]) + ". Watch the take; approve with --accept-flags only if "
+                              "it is right, or render another take", data={"flags": tc["flags"]})
+            if not note.strip():
+                raise MbError("INVALID_INPUT", "say why the flagged take is right when accepting its flags")
+            takes.accept(conn, a["id"])
     with repo.tx(conn):
         repo.insert(conn, "review_note", {"asset_version_id": a["id"], "decision": decision, "text": note,
                                           "at": repo.now()}, actor)

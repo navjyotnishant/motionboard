@@ -100,6 +100,33 @@ def build(duration: float, beats: list[float], lines: list[dict], rhythm: Rhythm
     return slots
 
 
+def from_durations(duration: float, beats: list[float], seconds: list[float], lines: list[dict] | None = None,
+                   snap: float = 0.25, min_shot_s: float = 0.8) -> list[Slot]:
+    """Board-timed shots (MOT-183): the director gives each shot a length, for instance a cut-on-action sequence
+    of short shots. Lengths are scaled to fill the segment, each cut moves to the nearest beat within `snap`
+    seconds, and no shot ends up shorter than `min_shot_s`."""
+    if not seconds or any(s <= 0 for s in seconds):
+        raise ValueError("every shot needs a length above 0 seconds")
+    if len(seconds) * min_shot_s > duration:
+        raise ValueError(f"{len(seconds)} shots cannot fit {duration} s at {min_shot_s} s or more each")
+    scale = duration / sum(seconds)
+    cuts, t = [], 0.0
+    for s in seconds[:-1]:
+        t += s * scale
+        near = _nearest(beats, t, t - snap, t + snap)
+        cuts.append(round(near if near is not None else t, 3))
+    edges = [0.0] + cuts + [duration]
+    for i in range(1, len(edges) - 1):  # keep every shot at least min_shot_s long after snapping
+        edges[i] = min(max(edges[i], edges[i - 1] + min_shot_s), duration - min_shot_s * (len(edges) - 1 - i))
+    lines = lines or []
+    slots = []
+    for a, b in zip(edges, edges[1:], strict=False):
+        lyric = " / ".join(ln["text"] for ln in lines if a <= ln["start"] < b)
+        slots.append(Slot(round(a, 3), round(b, 3), lyric))
+    validate(slots, duration)
+    return slots
+
+
 def validate(slots: list[Slot] | list[dict], duration: float, tol: float = 0.002) -> None:
     get = (lambda s, k: s[k]) if slots and isinstance(slots[0], dict) else (lambda s, k: getattr(s, k))
     if not slots:

@@ -126,3 +126,37 @@ def literal_shots(shots: list[dict]) -> list[str]:
             out.append(f"shot {s['ord']} shows its lyric word for word ({', '.join(same)}): "
                        "show what the line means, not what it names")
     return out
+
+
+# --- director lint (MOT-183) -------------------------------------------------
+# One image-to-video shot animates one picture forward for a few seconds. It does not complete a change of state:
+# a grape that is plucked, flies and lands came out as a grape hanging still while the background time-lapsed.
+# A professional board films such a moment as cuts on the action.
+
+CHANGE = re.compile(
+    r"\b(pluck(?:s|ed)?|snaps? (?:off|free)|breaks? (?:off|free|open)|tears? (?:off|open)|flies|flying|fly|"
+    r"lands?|landing|falls? into|drops? into|dives? into|pours? into|splash(?:es)?|throws?|catch(?:es)?|"
+    r"jumps? into|turns? into|transforms?|becomes?)\b", re.I)
+TIME_LAPSE = re.compile(r"time[- ]?lapse", re.I)
+SLOW_MO = re.compile(r"slow[- ]?motion", re.I)
+SPLIT_HINT = ("split it on the action: the moment before, the change, the travel, the result, each its own shot "
+              "(give each a 'seconds' length in the shots file)")
+
+
+def action_lint(shots: list[dict], realistic: bool) -> list[str]:
+    """Shots that ask one shot for more than it can show, and realistic shots with people but no motion prompt."""
+    out = []
+    for s in shots:
+        text = f"{s.get('action', '')} {s.get('camera', '')} {s.get('motion_prompt', '')}"  # the Bible's ambient too
+        changes = list(dict.fromkeys(m.group(0).lower() for m in CHANGE.finditer(s.get("action", ""))))
+        if len(changes) >= 2:  # one change (the grape flies) is a shot; a chain of them is a sequence
+            out.append(f"shot {s['ord']} asks one shot for a chain of changes ({', '.join(changes)}): one clip "
+                       f"rarely completes it; {SPLIT_HINT}")
+        if TIME_LAPSE.search(text) and SLOW_MO.search(text):
+            out.append(f"shot {s['ord']} mixes time-lapse and slow motion: the model moves one and freezes the "
+                       "other; keep one time scale per shot")
+        if realistic and s.get("has_figure") and not s.get("motion_authored"):
+            out.append(f"shot {s['ord']} shows real people with a generated motion prompt; write one by hand: who "
+                       "is in frame, the one movement, and that nobody else enters (mb shot set --field "
+                       "motion_prompt)")
+    return out

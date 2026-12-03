@@ -180,6 +180,8 @@ def review(
     decision: str = typer.Option(..., "--decision", help="approve, reject or comment"),
     note: str = typer.Option("", "--note"),
     all_shots: bool = typer.Option(False, "--all", help="Apply to every shot that has one (approve only)"),
+    accept_flags: bool = typer.Option(False, "--accept-flags",
+                                      help="Approve a take the take check flagged, after watching it (needs --note)"),
     as_json: bool = JsonOpt,
 ) -> None:
     """Approve or reject a shot's active plate or clip, with a note."""
@@ -191,19 +193,66 @@ def review(
         if all_shots:
             if decision != "approve":
                 raise MbError("INVALID_INPUT", "--all only works with approve")
-            done = []
+            done, held = [], []
             for s in conn.execute("SELECT * FROM shot WHERE project_id = ? ORDER BY ord", (p["id"],)).fetchall():
                 ready = "plate_ready" if kind == "plate" else "clip_ready"
                 if s["state"] == ready:
-                    assets.review(conn, dict(s), kind, "approve", note, ACTOR())
-                    done.append(s["ord"])
-            r.data = {"approved": done}
+                    try:
+                        assets.review(conn, dict(s), kind, "approve", note, ACTOR())
+                        done.append(s["ord"])
+                    except MbError as e:  # a flagged take is never approved in bulk
+                        held.append(s["ord"])
+                        r.not_verified.append(f"shot {s['ord']} not approved: {e.hint or e.message}")
+            r.data = {"approved": done, "held": held}
             return
         s = board.shot_by_ord(conn, p["id"], shot)
-        s = assets.review(conn, s, kind, decision, note, ACTOR())
+        s = assets.review(conn, s, kind, decision, note, ACTOR(), accept_flags)
         r.data = {"shot": shot, "state": s["state"]}
+        if accept_flags:
+            r.verified.append("take-check flags accepted with the note")
 
     run("mb review", as_json, go)
+
+
+@app.command()
+def qa(
+    project: str = ProjectOpt,
+    shots: str = typer.Option(None, "--shots", help="Shot numbers, e.g. 1,4 (default: every shot)"),
+    all_takes: bool = typer.Option(False, "--all-takes", help="Check every take, not only the one in use"),
+    as_json: bool = JsonOpt,
+) -> None:
+    """Take check: compare takes with their plate for extra people, lost animals and drift (Apple Vision)."""
+    from motionboard.quality import takes, vision
+
+    def go(conn, r):
+        p = projects.get(conn, project)
+        r.project = p["id"]
+        if not vision.available():
+            raise MbError("MISSING_TOOL", "the take check needs swiftc and Apple Vision (macOS)",
+                          hint="xcode-select --install")
+        want = _ords(shots)
+        out = []
+        for s in conn.execute("SELECT * FROM shot WHERE project_id = ? ORDER BY ord", (p["id"],)).fetchall():
+            if want and s["ord"] not in want:
+                continue
+            sql = "SELECT * FROM asset_version WHERE shot_id = ? AND kind = 'clip'" + ("" if all_takes else
+                                                                                       " AND active = 1")
+            for a in conn.execute(sql + " ORDER BY created_at", (s["id"],)).fetchall():
+                if not a["path"] or not Path(a["path"]).exists():
+                    continue
+                try:
+                    res = takes.check_asset(conn, dict(a))
+                except RuntimeError as e:
+                    r.not_verified.append(f"shot {s['ord']}: take check did not run: {e}")
+                    continue
+                out.append({"shot": s["ord"], "take": Path(a["path"]).name, "in_use": bool(a["active"]),
+                            "flags": res["flags"]})
+                r.not_verified += [f"shot {s['ord']} {Path(a['path']).name}: {f}" for f in res["flags"]]
+        r.data = {"takes": out, "flagged": sum(1 for t in out if t["flags"])}
+        r.verified.append(f"{len(out)} take(s) compared with their plate at {len(takes.POINTS)} points")
+        r.not_verified.append(takes.NOT_SEEN)
+
+    run("mb qa", as_json, go)
 
 
 @app.command()

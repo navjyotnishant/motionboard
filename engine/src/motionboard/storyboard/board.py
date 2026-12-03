@@ -59,7 +59,13 @@ def _coerce(field: str, value):
 def set_field(conn: sqlite3.Connection, shot_id: str, field: str, value, actor: Actor,
               look: Look | None = None, expected_updated_at: str | None = None) -> dict:
     """Edit one shot field and apply the state rules (data-model shot state machine)."""
-    editable = TEXT_FIELDS | BOOL_FIELDS | CREATIVE_FIELDS
+    editable = TEXT_FIELDS | BOOL_FIELDS | CREATIVE_FIELDS | {"sound"}
+    if field == "sound":  # sound effects change the mix only, never the picture or the take (MOT-184)
+        from motionboard.storyboard.draft import parse_sound
+
+        get_shot(conn, shot_id)
+        repo.update(conn, "shot", shot_id, {"sound": parse_sound(value), "updated_at": repo.now()}, actor)
+        return get_shot(conn, shot_id)
     if field not in editable:
         raise MbError("INVALID_INPUT", f"field '{field}' cannot be edited here",
                       hint=f"editable: {', '.join(sorted(editable))}; use mb shot move for timing")
@@ -265,7 +271,10 @@ def gate_problems(conn: sqlite3.Connection, project: dict, stage: str) -> list[s
         problems += [f"shot {s['ord']} plate is {s['state']}" for s in shots
                      if s["state"] not in PLATE_DONE - {"plate_ready"}]
     elif stage == "clips":
+        from motionboard.quality import takes
+
         problems += [f"shot {s['ord']} clip is {s['state']}" for s in shots if s["state"] != "clip_approved"]
+        problems += takes.open_flags(conn, pid)
     elif stage == "final":
         d = repo.get(conn, "delivery", pid, key="project_id")
         if not d or not d.get("video_path"):
